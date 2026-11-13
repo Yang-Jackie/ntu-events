@@ -105,6 +105,8 @@ Design a fresh experience for NTU students, with desktop and mobile equally
 important. The current UI is a functional reference; its appearance and layout
 do not define the next design. A natural, smooth experience is the main criterion
 for design choices.
+Use a dark theme, with readable contrast and restrained styling. Palette,
+typography, and components can evolve with the design.
 
 Help students find relevant events, understand whether they can attend, and
 reach the original source or registration page. Finding something ongoing or

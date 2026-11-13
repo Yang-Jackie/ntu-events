@@ -71,6 +71,23 @@ corepack pnpm exec playwright-cli -s=frontend-review close
 ```
 
 Start the backend and web app with the commands below before reviewing real data.
+For the isolated design comparison, run `corepack pnpm dev:web` and open
+`http://127.0.0.1:3000/design`. Choose Explorer, Pulse, or Week in the comparison
+bar, or use `?concept=explore`, `?concept=pulse`, or `?concept=week`. These concepts
+live in `apps/web/app/design/` and use fictional data; no backend is needed.
+A and C load an interactive OpenFreeMap basemap and need internet access for the
+map. Event browsing remains available if the map fails. B uses the original
+illustrative map.
+
+The working prototype is at `http://127.0.0.1:3000/design/prototype`. It also
+uses fictional data and needs internet access for the map and its web font.
+Switch between its Map, List, and Calendar views in the top bar, or on a phone
+in the bottom tab bar; `?view=list` and `?view=calendar` open them directly.
+Use its dashed **Prototype** control to compare map styles and interface palettes,
+change the sample time, simulate loading, failed, or empty event data, and make
+the map unavailable. Map style, palette, day, and part of the day are kept in
+the URL, for example `?map=auto&day=2026-10-15&part=evening`.
+
 The standard `.playwright/cli.config.json` selects headless bundled Chromium and
 writes browser artifacts under ignored `var/audits/frontend/`. Add `--headed` to
 `open` for a visible browser, or `--mobile` for touch and mobile emulation. Use

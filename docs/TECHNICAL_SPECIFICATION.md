@@ -524,7 +524,27 @@ layout and mobile List/Map switch do not prescribe the next design. The
 approved product direction, and the
 [UI/UX milestone](IMPLEMENTATION_PLAN.md#5-current-milestone-uiux-and-frontend-consolidation)
 owns design exploration, prototype approval, and frontend consolidation.
-Calendar and other discovery views are not currently implemented.
+The isolated `/design` route compares three layouts with fictional events and
+simulated source and registration actions. The dark explorer and agenda use
+MapLibre with a locally styled OpenFreeMap basemap and fixture points copied
+from the reviewed building geography. The original feed keeps its illustrative
+map. Map movement does not filter these samples; markers select places.
+The `/design/prototype` route is a separate working prototype using the same
+fixture approach, with Map, List, and Calendar views. It labels an event as on
+now only when both its start and end times are known, and keeps started events
+without an announced end separate; the calendar fades such events instead of
+drawing an end. Its campus labels copy the reviewed building geography; a live
+version would need those buildings from the API. A prototype control compares
+its custom night style with the OpenFreeMap Liberty, Bright, Positron, Fiord,
+and Dark styles and OpenStreetMap Standard; the basemap choice remains open.
+Event places use pin markers whose tip marks the reviewed point. Lighting the
+building shape at a place with an event on now was tried and is paused behind a
+switch in the map component. Map and List show one day, chosen from a row of days,
+and can be narrowed to now or a part of the day. That choice is kept only in the
+URL, so no schedule is collected or stored. Events without an announced end fit
+a part of the day only if they start inside what is left of it. A "Follows the
+sky" basemap uses a light map by day and the night campus after dark.
+These views are not yet connected to the published Event API.
 
 ### Future map integration (open)
 

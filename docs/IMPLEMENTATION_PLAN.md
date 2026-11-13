@@ -191,13 +191,32 @@ not prescribe the same arrangement on every screen.
    retain the ownership and generation workflow in the architecture and
    development guide.
 
-The initial task and reference review is done; no final design is approved and
-prototype implementation has not begun. Reference ideas include area/result
-connections from [Google Maps](https://support.google.com/maps/answer/4610185),
+Three interactive concepts are available at `/design`. A explores a larger,
+interactive map with an event panel; C prioritizes dates and event information.
+Both use a dark theme and an OpenFreeMap basemap with sample events at reviewed
+building points. B retains the original feed and illustrative map for comparison.
+
+The owner agreed with the underlying direction, a prominent map connected to
+time-ordered results and guided by the student scenarios, but not with the A or
+C designs. A fresh working prototype at `/design/prototype` offers three views
+of the same filtered results. Map pairs a time-ordered list with a dark campus
+map whose markers show what is on now, starting soon, or later. List adds a
+details panel for stepping through events, and Calendar shows a week of hours.
+After the first round of feedback, the basemap gained a visible campus boundary,
+distinct greenery, water, and building depth, and reviewed building names.
+Later rounds added palette and basemap comparisons, pin markers, and a simpler
+time model: one row of days with now and part-of-day choices. It
+uses fictional events at reviewed building points and simulated loading, error,
+empty, and map-unavailable states. The next step is owner feedback on this
+prototype on desktop and mobile. The layouts remain open; no final design is
+approved.
+
+Reference ideas include area/result connections from
+[Google Maps](https://support.google.com/maps/answer/4610185),
 date-grouped browsing from [Luma](https://luma.com/singapore), and agenda/week
 views from [Google Calendar](https://support.google.com/calendar/answer/6110849).
 They are optional inspiration, not templates to reproduce or evidence of student
-preferences. The next deliverable is a comparison of design concepts for feedback.
+preferences.
 
 The [technical specification](TECHNICAL_SPECIFICATION.md#10-current-api-and-web-behavior)
 records the current API and prototype behavior; it does not restrict future
