@@ -143,7 +143,10 @@ class Event(TimestampedModel):
 
 class EventOrganizer(models.Model):
     event = models.ForeignKey(Event, on_delete=models.CASCADE)
-    organizer = models.ForeignKey("organizers.Organizer", on_delete=models.PROTECT)
+    organizer = models.ForeignKey(
+        "organizers.Organizer", on_delete=models.PROTECT, null=True, blank=True
+    )
+    raw_name = models.CharField(max_length=255, blank=True)
     role = models.CharField(max_length=100, blank=True)
     is_primary = models.BooleanField(default=False)
     position = models.PositiveSmallIntegerField(default=0)
@@ -154,6 +157,10 @@ class EventOrganizer(models.Model):
             models.UniqueConstraint(
                 fields=("event", "organizer"),
                 name="unique_organizer_per_event",
+            ),
+            models.CheckConstraint(
+                condition=Q(organizer__isnull=False) | ~Q(raw_name=""),
+                name="event_organizer_requires_identity_or_name",
             ),
             models.UniqueConstraint(
                 fields=("event",),

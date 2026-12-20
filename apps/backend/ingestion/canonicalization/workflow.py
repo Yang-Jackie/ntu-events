@@ -40,6 +40,7 @@ def canonicalize_candidate(
     precomputed_matches: list[CandidateMatch] | None = None,
     match_snapshot: list[dict[str, Any]] | None = None,
     target_snapshot_hashes: dict[int, str] | None = None,
+    raw_document: dict[str, Any] | None = None,
 ) -> CanonicalizationPlan | None:
     """Create a candidate's sole plan, then optionally apply it after committing."""
     with (
@@ -62,6 +63,7 @@ def canonicalize_candidate(
             match_snapshot=match_snapshot,
             model_invocation_id=model_invocation_id,
             target_snapshot_hashes=target_snapshot_hashes,
+            raw_document=raw_document,
         )
         plan = create_plan(
             candidate,
@@ -73,6 +75,7 @@ def canonicalize_candidate(
             target_snapshot_hashes=prepared.target_snapshot_hashes,
             domain_flags=domain_flags,
             grounding_flags=grounding_flags,
+            raw_document=raw_document,
         )
     if apply_ready and plan.status == CanonicalizationPlanStatus.READY:
         with logged_phase(
@@ -116,6 +119,7 @@ def process_candidate(
             precomputed_matches=decision.matches,
             match_snapshot=decision.match_snapshot,
             target_snapshot_hashes=decision.target_snapshot_hashes,
+            raw_document=decision.raw_document,
         )
         if plan is not None and decision.error is not None:
             record_decision_failure(plan, decision.error)

@@ -120,6 +120,7 @@ def replay(case, proposal, *, database: str):
         plan = canonicalize_candidate(
             candidate.pk,
             expected_version=candidate.edit_version,
+            raw_document=context.get("raw_document"),
             decision=proposal,
             precomputed_matches=matches,
             match_snapshot=context["possible_matches"],

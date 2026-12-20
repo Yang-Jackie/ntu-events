@@ -116,9 +116,12 @@ corepack pnpm locations:review --source <database-id> --json
 ```
 
 The command is read-only. It shows the reviewed match, if any, and disagreements
-with existing suggestions or assignments. Use the public source URL and linked
-record IDs to inspect the evidence in Django Admin. Unannounced places,
-off-campus places outside this registry, and ambiguous abbreviations may
+with existing suggestions or assignments. Use those results, the public source
+URL, and linked record IDs to inspect the evidence and make corrections in
+Django Admin. The technical specification describes
+[current venue checks](../TECHNICAL_SPECIFICATION.md#venue-resolution) and the
+[approved draft policy](../TECHNICAL_SPECIFICATION.md#approved-direction-for-draft-venues-and-organizers).
+Unannounced places, off-campus places outside this registry, and ambiguous abbreviations may
 legitimately remain unresolved.
 
 For a confirmed spelling or missing place, update the reviewed catalog with

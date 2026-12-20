@@ -93,10 +93,11 @@ def validate_final_occurrence_sequences(event, changes, issues) -> None:
         )
 
 
-def validate_final_organizers(event, changes, issues) -> None:
+def validate_final_organizers(event, changes, issues, *, check_registry_links) -> None:
     values = {
         item.pk: {
             "organizer_id": item.organizer_id,
+            "raw_name": item.raw_name,
             "role": item.role,
             "is_primary": item.is_primary,
             "position": item.position,
@@ -122,20 +123,32 @@ def validate_final_organizers(event, changes, issues) -> None:
         validate_small_integer(
             item["position"], "organizer_changes", "ORGANIZER_POSITION_INVALID", issues
         )
-    organizer_ids = [item["organizer_id"] for item in values.values()]
-    if len(organizer_ids) != len(set(organizer_ids)):
-        issues.append(
-            _hard_issue(
-                "ORGANIZER_DUPLICATE",
-                "organizer_changes",
-                "The resulting Event cannot reference one Organizer more than once.",
-            )
-        )
+    if check_registry_links:
+        validate_organizer_values(values.values(), "organizer_changes", issues)
     if sum(1 for item in values.values() if item["is_primary"]) > 1:
         issues.append(
             _hard_issue(
                 "MULTIPLE_PRIMARY_ORGANIZERS",
                 "organizer_changes",
                 "The resulting Event can have at most one primary Organizer.",
+            )
+        )
+
+
+def validate_organizer_values(values, path, issues) -> None:
+    organizer_ids = []
+    for item in values:
+        if item["organizer_id"] is not None:
+            organizer_ids.append(item["organizer_id"])
+        elif not (item["raw_name"] or "").strip():
+            issues.append(
+                _hard_issue("ORGANIZER_NAME_MISSING", path, "An unlinked organizer needs a name.")
+            )
+    if len(organizer_ids) != len(set(organizer_ids)):
+        issues.append(
+            _hard_issue(
+                "ORGANIZER_DUPLICATE",
+                path,
+                "The resulting Event cannot reference one Organizer more than once.",
             )
         )

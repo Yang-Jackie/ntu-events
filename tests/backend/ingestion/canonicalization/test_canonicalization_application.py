@@ -141,7 +141,7 @@ def test_add_can_create_a_separate_event_even_when_matches_exist() -> None:
     assert Event.objects.count() == 2
 
 
-def test_nonexistent_catalog_reference_rejects_the_entire_plan() -> None:
+def test_nonexistent_proposed_venue_is_flagged_without_blocking_the_event() -> None:
     payload = complete_payload()
     payload.occurrences[0].suggested_venue_ids = [999999]
 
@@ -149,9 +149,10 @@ def test_nonexistent_catalog_reference_rejects_the_entire_plan() -> None:
 
     plan = review.canonicalization_plan
     assert review.status == CandidateStatus.PROCESSED
-    assert plan.status == CanonicalizationPlanStatus.REJECTED
-    assert {issue["code"] for issue in plan.validation_issues} == {"VENUE_NOT_FOUND"}
-    assert Event.objects.count() == 0
+    assert plan.status == CanonicalizationPlanStatus.APPLIED
+    assert plan.grounding_flags[0]["code"] == "VENUE_ID_UNSUPPORTED"
+    assert plan.grounding_flags[0]["suggested_venue_ids"] == [999999]
+    assert not plan.target_event.occurrences.get().venues.exists()
 
 
 def test_unsupported_classification_rejects_the_entire_plan() -> None:

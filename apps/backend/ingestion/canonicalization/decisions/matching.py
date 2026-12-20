@@ -11,7 +11,10 @@ from events.models import (
     Event,
     EventSourceLink,
 )
+from venues.resolution import VenueResolver
 
+from ingestion.canonicalization.decisions.locations import supported_venue_ids
+from ingestion.canonicalization.decisions.organizers import OrganizerEvidence
 from ingestion.canonicalization.normalization import normalize_match_text
 from ingestion.contracts import (
     EventCandidatePayload,
@@ -36,9 +39,33 @@ MATCH_WEIGHTS = {
 }
 
 
+def checked_candidate_ids(candidate, payload, raw_document):
+    venue_ids = set()
+    if any(item.suggested_venue_ids for item in payload.occurrences):
+        resolver = VenueResolver()
+        venue_ids = {
+            venue_id
+            for item in payload.occurrences
+            for venue_id in supported_venue_ids(
+                resolver, item.raw_location, item.attendance_mode, item.suggested_venue_ids
+            )
+        }
+    organizer_ids = set()
+    if any(item.suggested_organizer_id is not None for item in payload.organizers):
+        evidence = OrganizerEvidence(candidate, raw_document)
+        organizer_ids = {
+            item.suggested_organizer_id
+            for item in payload.organizers
+            if evidence.supports(item.suggested_organizer_id, item.name, item.source_excerpt)
+        }
+    return organizer_ids, venue_ids
+
+
 def refresh_candidate_matches(
     candidate: EventCandidate,
     payload: EventCandidatePayload,
+    *,
+    checked_ids: tuple[set[int], set[int]] | None = None,
 ) -> list[CandidateMatch]:
     """Replace the candidate's persisted shortlist with matches against current Events."""
     CandidateMatch.objects.filter(event_candidate=candidate).delete()
@@ -47,14 +74,9 @@ def refresh_candidate_matches(
         item.url for item in payload.registrations if item.url and is_valid_http_url(item.url)
     }
     candidate_urls = {normalize_match_url(item) for item in candidate_raw_urls}
-    candidate_venues = {
-        venue_id for item in payload.occurrences for venue_id in item.suggested_venue_ids
-    }
-    candidate_organizers = {
-        normalize_match_text(item.name)
-        for item in payload.organizers
-        if item.name and item.name.strip()
-    }
+    candidate_organizers, candidate_venues = (
+        checked_ids if checked_ids is not None else checked_candidate_ids(candidate, payload, None)
+    )
     normalized_title = normalize_match_text(payload.title or "")
     source_representation_id = candidate.source_representation_id
     source_id = candidate.source_representation.source_id
@@ -100,7 +122,7 @@ def refresh_candidate_matches(
             for item in occurrence.registrations.all()
             if item.url and is_valid_http_url(item.url)
         )
-        event_organizers = {normalize_match_text(item.name) for item in event.organizers.all()}
+        event_organizers = {item.pk for item in event.organizers.all()}
         event_venues = {
             venue.pk for occurrence in event.occurrences.all() for venue in occurrence.venues.all()
         }
@@ -200,7 +222,7 @@ def _retrieve_candidate_event_ids(
     source_representation_id: int,
     candidate_urls: set[str],
     candidate_dates: set[date],
-    candidate_organizers: set[str],
+    candidate_organizers: set[int],
     candidate_venues: set[int],
 ) -> dict[int, set[str]]:
     reasons: defaultdict[int, set[str]] = defaultdict(set)
@@ -246,7 +268,7 @@ def _retrieve_candidate_event_ids(
         )
     if candidate_organizers:
         include(
-            Event.objects.filter(organizers__normalized_name__in=candidate_organizers)
+            Event.objects.filter(organizers__id__in=candidate_organizers)
             .order_by("pk")
             .distinct()
             .values_list("pk", flat=True)[:STRUCTURED_RETRIEVAL_LIMIT],

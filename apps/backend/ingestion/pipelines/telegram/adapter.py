@@ -56,6 +56,7 @@ class TelegramMessage:
             "message_identity": self.identity,
             "channel_title": self.channel_title,
             "channel_username": self.channel_username,
+            "is_forwarded": self.forwarded_from is not None,
             "published_at": self.published_at.astimezone(SINGAPORE_TIMEZONE).isoformat(),
             "source_url": self.source_url,
             "text": self.text,

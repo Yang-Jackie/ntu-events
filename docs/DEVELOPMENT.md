@@ -199,6 +199,9 @@ same saved Telegram session; session coordination remains a known issue.
 `corepack pnpm ingest:schedule` enqueues due registered sources when invoked;
 Compose does not install a recurring scheduler.
 
+The [organizer catalog guide](sources/ntu_organizers.md) explains how to add
+reviewed organizer records and sync them into the database.
+
 All three model stages are configured independently in `.env`. Defaults and
 retry behavior are documented in the technical specification. Recreate the
 backend and worker containers after changing their environment configuration.

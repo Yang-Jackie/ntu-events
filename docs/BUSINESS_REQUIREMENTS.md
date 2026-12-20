@@ -141,8 +141,9 @@ Online-only occurrences do not require a physical venue or receive a map
 marker. Hybrid occurrences may carry both a physical venue and online access.
 
 The system must keep source-provided location text separate from normalized
-buildings and venues. Common aliases may resolve to the same venue, but
-unresolved locations must not be silently assigned to a guessed building.
+buildings and venues. A venue assignment requires support from the source
+context. When the place remains unclear, keep the source wording available and
+leave the location unresolved.
 
 Room-level indoor rendering and navigation are not required initially.
 
@@ -184,6 +185,14 @@ The product should:
 Manual corrections to source-derived event information are immediate edits, not
 durable overrides. Later source updates may replace them. Publication and
 verification decisions remain owner-controlled.
+
+For owner-reviewed drafts, trust the model to interpret venue and organizer
+wording in context. This includes deciding whether a source explicitly removes
+or replaces an organizer. A model can misread the evidence and leave a draft
+with the wrong venue or organizer. We accept that risk during draft processing
+because the owner can inspect the original source and correct the Event before
+publication. The [technical specification](TECHNICAL_SPECIFICATION.md#approved-direction-for-draft-venues-and-organizers)
+defines the checks that remain with the backend.
 
 The technical specification describes implemented handling of new, changed,
 conflicting, and duplicate candidates. Automatic publication remains an open

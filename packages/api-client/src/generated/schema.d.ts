@@ -208,12 +208,17 @@ export interface components {
             position?: number;
         };
         Organizer: {
-            id: number;
-            name: string;
+            id: number | null;
+            readonly name: string;
             organization_type: string | null;
+            /** @default  */
             school_or_unit: string;
-            /** Format: uri */
+            /**
+             * Format: uri
+             * @default
+             */
             website_url: string;
+            /** @default false */
             is_official: boolean;
             role?: string;
             is_primary?: boolean;

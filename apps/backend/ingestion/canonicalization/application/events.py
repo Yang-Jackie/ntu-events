@@ -48,7 +48,14 @@ def apply_add(plan: CanonicalizationPlan, value: CanonicalEventCreate | None) ->
     )
     _set_classifications(event, value.formats, value.topics, value.purposes, value.audiences)
     for item in value.organizers:
-        EventOrganizer.objects.create(event=event, **item.model_dump())
+        EventOrganizer.objects.create(
+            event=event,
+            organizer_id=item.organizer_id,
+            raw_name=item.raw_name or "",
+            role=item.role or "",
+            is_primary=item.is_primary,
+            position=item.position,
+        )
     occurrences = {}
     for item in value.occurrences:
         occurrence = create_occurrence(event, item)
@@ -126,6 +133,7 @@ def _apply_organizer_changes(event, changes: list[CanonicalOrganizerChange]) -> 
             created = EventOrganizer.objects.create(
                 event=event,
                 organizer_id=value.organizer_id,
+                raw_name=value.raw_name or "",
                 role=value.role or "",
                 is_primary=False,
                 position=value.position,
@@ -140,7 +148,9 @@ def _apply_organizer_changes(event, changes: list[CanonicalOrganizerChange]) -> 
                 setattr(
                     item,
                     attr,
-                    getattr(value, attr) or "" if attr == "role" else getattr(value, attr),
+                    getattr(value, attr) or ""
+                    if attr in {"role", "raw_name"}
+                    else getattr(value, attr),
                 )
             item.is_primary = False
             item.save()

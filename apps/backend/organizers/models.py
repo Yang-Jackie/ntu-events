@@ -22,6 +22,8 @@ class OrganizationType(models.TextChoices):
 
 
 class Organizer(TimestampedModel):
+    catalog_code = models.SlugField(max_length=100, null=True, blank=True, unique=True)
+    source_url = models.URLField(max_length=1000, blank=True)
     name = models.CharField(max_length=255)
     normalized_name = models.CharField(max_length=255, db_index=True)
     organization_type = models.CharField(
@@ -37,6 +39,19 @@ class Organizer(TimestampedModel):
 
     class Meta:
         ordering = ("name",)
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class OrganizerAlias(models.Model):
+    organizer = models.ForeignKey(Organizer, on_delete=models.CASCADE, related_name="aliases")
+    name = models.CharField(max_length=255)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=("organizer", "name"), name="unique_organizer_alias")
+        ]
 
     def __str__(self) -> str:
         return self.name

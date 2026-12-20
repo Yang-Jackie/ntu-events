@@ -44,6 +44,7 @@ def extract_messages(
         return set(), 0, 0
 
     reference_data = build_candidate_reference_data()
+    reference_data["source_organizer_id"] = job.source.organization_id
     pending: list[MessageWork] = []
     for item in relevant:
         if item.raw_document is None:

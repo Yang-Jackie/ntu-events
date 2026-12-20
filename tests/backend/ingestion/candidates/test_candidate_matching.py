@@ -5,10 +5,13 @@ import pytest
 from events.models import Event
 from ingestion.canonicalization.decisions.matching import (
     _date_similarity,
+    checked_candidate_ids,
     normalize_match_url,
     refresh_candidate_matches,
 )
+from ingestion.canonicalization.workflow import canonicalize_candidate
 from ingestion.contracts import (
+    AttendanceMode,
     CandidateOrganizer,
     CandidateRegistration,
     EventCandidatePayload,
@@ -158,17 +161,37 @@ def test_non_identity_fields_cannot_qualify_a_match() -> None:
         venue_type=VenueType.OTHER,
         is_verified=True,
     )
-    first_payload = complete_payload()
-    first_payload.title = "Robotics design workshop"
-    first_payload.organizers = [CandidateOrganizer(name=organizer.name, is_primary=True)]
-    first_payload.occurrences[0].suggested_venue_ids = [venue.pk]
-    canonicalize_new_candidate(make_candidate(first_payload, identity="robotics"))
-    unrelated = complete_payload()
-    unrelated.title = "Community garden planning"
-    unrelated.organizers = [CandidateOrganizer(name=organizer.name, is_primary=True)]
-    unrelated.occurrences[0].suggested_venue_ids = [venue.pk]
-    review = make_candidate(unrelated, identity="garden")
+    excerpt = "Hosted by Shared organizer at Shared venue."
+    payloads = (
+        ("robotics", "Robotics design workshop"),
+        ("garden", "Community garden planning"),
+    )
+    candidates = []
+    for identity, title in payloads:
+        payload = complete_payload()
+        payload.title = title
+        payload.organizers = [
+            CandidateOrganizer(
+                name=organizer.name,
+                source_excerpt=excerpt,
+                suggested_organizer_id=organizer.pk,
+            )
+        ]
+        payload.occurrences[0].attendance_mode = AttendanceMode.IN_PERSON
+        payload.occurrences[0].suggested_venue_ids = [venue.pk]
+        payload.occurrences[0].raw_location = venue.name
+        candidates.append((make_candidate(payload, identity=identity), payload))
 
-    matches = refresh_candidate_matches(review, unrelated)
+    first, _ = candidates[0]
+    raw_document = {"text": excerpt}
+    plan = canonicalize_candidate(
+        first.pk, expected_version=first.edit_version, raw_document=raw_document
+    )
+    review, unrelated = candidates[1]
+    checked_ids = checked_candidate_ids(review, unrelated, raw_document)
 
-    assert matches == []
+    assert checked_ids == ({organizer.pk}, {venue.pk})
+    assert plan.target_event.organizers.get() == organizer
+    assert refresh_candidate_matches(review, unrelated, checked_ids=checked_ids) == []
+    unrelated.occurrences[0].raw_location = "Near Shared venue"
+    assert checked_candidate_ids(review, unrelated, {"text": "See you tomorrow."}) == (set(), set())

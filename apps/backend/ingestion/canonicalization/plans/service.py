@@ -10,10 +10,16 @@ from events.models import Event
 from pydantic import ValidationError as PydanticValidationError
 
 from ingestion.candidates.service import parse_and_validate_candidate_payload
-from ingestion.canonicalization.decisions.locations import resolve_proposal_locations
+from ingestion.canonicalization.decisions.locations import check_proposal_locations
+from ingestion.canonicalization.decisions.organizers import (
+    OrganizerEvidence,
+    check_proposal_organizers,
+    organizer_review_flag,
+)
 from ingestion.canonicalization.plans.validation.proposal import validate_proposal
 from ingestion.canonicalization.snapshots import event_snapshot_hash
 from ingestion.contracts import (
+    CanonicalizationAction,
     CanonicalizationProposal,
     EventCandidatePayload,
     EventField,
@@ -76,6 +82,7 @@ def create_plan(
     target_snapshot_hashes: dict[int, str] | None = None,
     domain_flags: list[dict[str, Any]] | None = None,
     grounding_flags: list[dict[str, Any]] | None = None,
+    raw_document: dict[str, Any] | None = None,
 ) -> CanonicalizationPlan:
     """Persist the sole plan and freeze the locked candidate; never apply it."""
     parsed_decision: CanonicalizationProposal | None
@@ -113,8 +120,43 @@ def create_plan(
         )
     else:
         with logged_phase("canonicalization.proposal_validation"):
-            hard_issues = validate_proposal(candidate, parsed_decision, matches=matches)
-            effective_decision, location_flags = resolve_proposal_locations(parsed_decision)
+            hard_issues = validate_proposal(
+                candidate, parsed_decision, matches=matches, check_registry_links=False
+            )
+            effective_decision, location_flags = check_proposal_locations(parsed_decision)
+            organizer_flags = []
+            if (
+                payload.organizers
+                or parsed_decision.organizer_changes
+                or (parsed_decision.add_event and parsed_decision.add_event.organizers)
+            ):
+                evidence = OrganizerEvidence(candidate, raw_document)
+                organizer_flags = check_proposal_organizers(effective_decision, evidence)
+                if parsed_decision.add_event is None:
+                    flagged_mentions = {flag.get("raw_name") for flag in organizer_flags}
+                    organizer_flags.extend(
+                        organizer_review_flag(
+                            f"candidate.organizers.{index}",
+                            item.name,
+                            item.suggested_organizer_id,
+                            item.source_excerpt,
+                        )
+                        for index, item in enumerate(payload.organizers)
+                        if item.name not in flagged_mentions
+                        and not evidence.supports(
+                            item.suggested_organizer_id, item.name, item.source_excerpt
+                        )
+                    )
+            if effective_decision.action == CanonicalizationAction.UPDATE and not any(
+                (
+                    effective_decision.event_changes,
+                    effective_decision.classification_changes,
+                    effective_decision.organizer_changes,
+                    effective_decision.occurrence_changes,
+                    effective_decision.registration_changes,
+                )
+            ):
+                effective_decision.action = CanonicalizationAction.LINK_ONLY
             for issue in validate_proposal(candidate, effective_decision, matches=matches):
                 if issue not in hard_issues:
                     hard_issues.append(issue)
@@ -132,7 +174,7 @@ def create_plan(
             ) or event_snapshot_hash(target)
         plan = CanonicalizationPlan.objects.create(
             event_candidate=candidate,
-            action=parsed_decision.action.value,
+            action=effective_decision.action.value,
             status=(
                 CanonicalizationPlanStatus.REJECTED
                 if hard_issues
@@ -149,6 +191,7 @@ def create_plan(
             domain_flags=domain_flags or [],
             grounding_flags=(grounding_flags or [])
             + location_flags
+            + organizer_flags
             + synthesis_flags(payload, parsed_decision),
         )
 

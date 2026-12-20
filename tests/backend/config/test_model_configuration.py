@@ -4,7 +4,7 @@ from pathlib import Path
 import pytest
 
 DEFAULT_MODEL_SETTINGS = {
-    "OPENAI_SCREENING_MODEL": "gpt-5-nano",
+    "OPENAI_SCREENING_MODEL": "gpt-6-luna",
     "OPENAI_EXTRACTION_MODEL": "gpt-6-luna",
     "OPENAI_CANONICALIZATION_MODEL": "gpt-6-luna",
     "OPENAI_SCREENING_REASONING_EFFORT": "low",

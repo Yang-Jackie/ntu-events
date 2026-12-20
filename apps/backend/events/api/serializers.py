@@ -22,15 +22,19 @@ class ClassificationSerializer(serializers.Serializer):
 
 
 class OrganizerSerializer(serializers.ModelSerializer):
-    id = serializers.IntegerField(source="organizer_id")
-    name = serializers.CharField(source="organizer.name")
+    id = serializers.IntegerField(source="organizer_id", allow_null=True)
+    name = serializers.SerializerMethodField()
     organization_type = serializers.CharField(
         source="organizer.organization_type",
         allow_null=True,
     )
-    school_or_unit = serializers.CharField(source="organizer.school_or_unit")
-    website_url = serializers.URLField(source="organizer.website_url")
-    is_official = serializers.BooleanField(source="organizer.is_official")
+    school_or_unit = serializers.CharField(source="organizer.school_or_unit", default="")
+    website_url = serializers.URLField(source="organizer.website_url", default="")
+    is_official = serializers.BooleanField(source="organizer.is_official", default=False)
+
+    @extend_schema_field(str)
+    def get_name(self, relation: EventOrganizer) -> str:
+        return relation.organizer.name if relation.organizer_id is not None else relation.raw_name
 
     class Meta:
         model = EventOrganizer

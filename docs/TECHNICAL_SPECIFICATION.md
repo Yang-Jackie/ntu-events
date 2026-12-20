@@ -177,9 +177,9 @@ The [development guide](DEVELOPMENT.md) documents setup and commands.
 
 Model names and reasoning effort are independently configurable per stage via
 `OPENAI_<STAGE>_MODEL` and `OPENAI_<STAGE>_REASONING_EFFORT`, where `<STAGE>` is
-`SCREENING`, `EXTRACTION`, or `CANONICALIZATION`. Screening defaults to
-`gpt-5-nano` with `low` effort; extraction and canonicalization default to
-`gpt-6-luna` with `medium` effort. Docker Compose passes these environment
+`SCREENING`, `EXTRACTION`, or `CANONICALIZATION`. All three stages default to
+`gpt-6-luna`. Screening uses `low` reasoning effort by default. Extraction and
+canonicalization use `medium`. Docker Compose passes these environment
 settings to the backend and both workers. Recreate those containers after
 changing their environment settings. These settings do not automatically
 repair existing candidates or canonical Events; changing effort alone does not
@@ -241,7 +241,7 @@ are incomplete, ambiguous, or internally inconsistent. Missing source facts
 use explicit unknown or empty representations. Occurrences have candidate-local
 references so registrations can identify their intended occurrence.
 
-Extraction receives a snapshot of supported classification and venue values.
+Extraction receives a snapshot of supported classifications, venues, and organizers.
 The model may suggest those values, while unmatched source-grounded values
 remain available for review. Model suggestions do not create or modify trusted
 canonical records. When source wording or a recognized location code
@@ -299,32 +299,80 @@ projected. These omissions never mutate the candidate payload.
 
 ### Venue resolution
 
-Keep raw location text even when a canonical venue is found. Prefer reviewed
-authoritative location data and never create trusted venue records solely from
-model output.
+The current worker preserves raw location text alongside any canonical venue
+link. The reviewed registry supplies the venue records.
 
-Automatic canonicalization checks location wording against reviewed names,
-codes, and verified aliases. Room labels use bounded spelling normalization
-and an explicit building context when the room name is ambiguous. A known room
-is preferred to its building fallback. Nearby landmarks, alternatives,
-unannounced places, and unsupported wording remain unresolved. Affiliation text
-such as `MLDA@EEE` does not identify an attendance venue.
+Extraction and reconciliation may suggest venue IDs. The backend checks each
+suggestion against reviewed names, codes, and verified aliases. Room labels use
+bounded spelling normalization and an explicit building context when a label is
+ambiguous. A building-level choice is supported when the building is explicit
+and the stated room has no reviewed match. Nearby landmarks, alternatives, and
+unannounced places do not support a venue link.
 
-The check changes only the effective automatic proposal. The candidate payload
-and generated proposal retain the original model suggestions; grounding flags
-record corrected or removed venue IDs. Unknown locations remain visible in raw
-wording and do not prevent a useful Event from being created. Missing, unverified,
-or inactive venue references reject a plan atomically, including at application.
-This lookup checks catalog relationships; it does not independently prove that
-all extracted wording faithfully represents the complete source announcement.
+Only supported model-selected IDs contribute to Event matching or reach the
+effective automatic proposal. Missing or unsupported IDs leave the wording
+available and add a grounding flag without blocking an otherwise valid plan.
+The generated proposal retains the original suggestions. Application rejects
+any missing, unverified, or inactive venue reference still present in the
+effective plan.
 
-Location changes in UPDATE plans are checked; unrelated updates preserve existing
-locations. Owner repairs to unapplied plans remain explicit and are not
-remapped automatically. Existing applied Events are not rewritten when the
-catalog or lookup rules change. The read-only `review_locations` command groups
-location wording, current assignments, and affected records for owner review.
-It includes physical occurrences and nonempty locations with unknown attendance,
-while excluding online-only occurrences.
+Location changes in UPDATE plans are checked. Unrelated updates preserve
+existing locations. Owner repairs to unapplied plans use explicit venue
+selections. The read-only `review_locations` command groups location wording,
+registry matches, and current assignments for review. Catalog changes take
+effect during future planning. Existing Events can be edited in Admin.
+
+### Organizer resolution
+
+The current extraction step receives the organizer registry with reviewed names
+and aliases. It records each apparent organizer's name as written, role, source
+excerpt, and optional selected ID. A first-person invitation can support the
+registered source's organizer when the owner maintains the source association
+and the Telegram post is original. Forwarded invitations do not support that
+inference.
+
+The backend checks selected IDs against the source excerpt and registry. Only
+supported IDs contribute to duplicate matching or create organizer links.
+Automatic ADD and model-assisted plans preserve a source-backed raw name when
+no usable ID is available. The Event API displays the registry name for a
+linked organizer and the raw name for an unlinked organizer. Unlinked entries
+return a null ID and do not contribute to Event deduplication.
+
+Organizer mismatches and unknown IDs use the plan's existing grounding flags.
+The owner can inspect the source and edit the Event in Django Admin. The
+reconciliation prompt requires an explicit source correction to remove or
+replace an organizer. The current checker confirms the excerpt appears in the
+source, names the outgoing organizer, and lacks a short list of uncertainty
+words. That check can accept a mention that does not express a correction.
+
+### Approved direction for draft venues and organizers
+
+This is the approved policy for owner-reviewed drafts. The current worker still
+uses the checks described above.
+
+- Extraction uses the source and registry to select venue and organizer IDs
+  and preserve the source wording. ADD without a match uses those selections.
+  For matched Events, reconciliation uses the candidate, original source, and
+  current Event to select or revise the IDs. An eligible ID can be applied when
+  the context supports it, even if the wording differs from a registry alias.
+- The model decides whether the source explicitly corrects an organizer
+  attribution. It can remove the outgoing organizer without a replacement,
+  or replace it with a linked organizer or a source-backed raw name. The absence
+  of a name or the addition of a co-host alone does not imply removal.
+- The backend checks that IDs refer to existing registry records and that a
+  linked venue meets the existing eligibility rules. It drops invalid links,
+  retains available raw wording, and flags a missing link for review. Evidence
+  quotes that are missing or cannot be found in the source also raise grounding
+  flags. Those flags accompany an otherwise valid draft update. A quote check
+  confirms the wording exists. The model interprets what it means.
+- Plan shape, target and child ownership, and stale-write checks still govern
+  application. Registry maintenance, manual corrections, publication, and
+  verification remain owner-controlled. The generated proposal and source
+  evidence stay available for review in Django Admin.
+
+How this policy should apply to already-published Events is open. The current
+[publication behavior](#publication) allows valid updates to change what local
+discovery shows for a previously published Event.
 
 ### Canonicalization and duplicates
 
@@ -362,8 +410,10 @@ A READY candidate first retrieves a bounded canonical-Event pool instead of
 scanning every Event graph. PostgreSQL `pg_trgm` and a GiST index return the 10
 nearest normalized titles; exact source-representation and registration-URL
 matches plus bounded occurrence-date, canonical-organizer, and canonical-venue
-lookups are unioned into that pool. Matching deliberately compares only the
-current canonical Event graph, not payloads from its prior observations.
+lookups are unioned into that pool. Organizer and venue matching use only
+model-selected IDs backed by the registry checks. Matching deliberately
+compares only the current canonical Event graph, not payloads from its prior
+observations.
 
 The pool receives a fixed additive matching score with no available-field
 denominator and no identity gate. Weights are title 65%, normalized registration
@@ -406,10 +456,10 @@ canonical mutations. Event-to-Event merging is outside this workflow.
 Proposal shape, target membership, child ownership, required fields, catalog
 references, and supported classification codes are hard application checks. A
 failure rejects the whole plan and writes none of it. Domain-plausibility and
-grounding concerns do not reject a plan. The current automatic grounding flag
-detects synthesized descriptions; broader domain and grounding flag generation
-remains pending. A model may synthesize a combined description; unsupported
-factual claims remain grounding concerns rather than schema failures.
+grounding concerns can be recorded without rejecting a plan. Current automatic
+grounding flags cover synthesized descriptions and venue and organizer checks.
+A model may synthesize a combined description. Unsupported factual claims are
+grounding concerns.
 
 Object-operation shape and child ownership are checked before projecting the
 resulting Event graph. Missing ADD/UPDATE values and malformed direct planning
@@ -444,9 +494,10 @@ through canonicalization proposals.
 
 ### Publication
 
-Canonical storage and visibility are separate concerns. New canonical Events
-default to DRAFT. The owner can change publication and
-verification state in Django Admin; neither worker publishes Events automatically.
+New canonical Events default to DRAFT. The owner controls publication and
+verification state in Django Admin. An UPDATE preserves the Event's publication
+status. If the Event is already PUBLISHED, applied changes can appear in local
+discovery without another publication action.
 Automatic publication requires evidence-based thresholds and an explicit later
 decision. Local PUBLISHED status is discovery visibility, not approval for
 public deployment.

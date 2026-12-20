@@ -249,6 +249,11 @@ unchanged. The read-only location inventory lives in
 The web groups coincident reviewed points for display without changing registry
 identities or coordinates.
 
+The [approved draft policy](TECHNICAL_SPECIFICATION.md#approved-direction-for-draft-venues-and-organizers)
+assigns venue and organizer interpretation to extraction and reconciliation.
+The shared backend workflow owns reference checks, evidence flags, and plan
+application. The venue and organizer domains own their registries.
+
 ## 6. Data and fixtures
 
 `fixtures/` contains small version-controlled inputs needed for repeatable

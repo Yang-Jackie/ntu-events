@@ -40,8 +40,8 @@ def validate_catalogs(formats, topics, purposes, audiences, issues) -> None:
             )
 
 
-def validate_organizer_ids(ids: list[int], issues: list[dict[str, Any]]) -> None:
-    supplied = set(ids)
+def validate_organizer_ids(ids: list[int | None], issues: list[dict[str, Any]]) -> None:
+    supplied = {pk for pk in ids if pk is not None}
     existing = set(Organizer.objects.filter(pk__in=supplied).values_list("pk", flat=True))
     if supplied - existing:
         issues.append(

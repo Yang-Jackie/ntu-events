@@ -42,7 +42,7 @@ personal-use trial; changes after that point must account for its existing data.
 | 6. Personal discovery interface     | The owner can find ingested Events through a local map, list, and detail view                       | Complete    |
 | 7. Venue registry consolidation     | Buildings and observed venues have reviewed identities, aliases, relationships, and map points      | Complete    |
 | 8. UI/UX and frontend consolidation | An approved fresh design works well on desktop and mobile, with clear frontend code                 | In progress |
-| 9. Organizer registry consolidation | Known organizers resolve consistently and new organizer mentions enter an owner-reviewed flow       | Not started |
+| 9. Organizer registry consolidation | Organizer attribution uses source context and uncertain links are reviewable                        | In progress |
 | 10. Retained personal-use hardening | A clean retained trial handles corrections, reruns, failures, source changes, and upgrades reliably | Not started |
 | 11. Controlled source expansion     | Additional approved sources reuse the shared workflow                                               | Not started |
 | 12. Public-readiness gate           | The owner approves evidence, quality, security, privacy, accessibility, and rollout readiness       | Not started |
@@ -223,40 +223,27 @@ and data-support issues to consider as the selected flows are implemented.
 ### Outcome and scope
 
 Create a trustworthy organizer registry and a controlled path for newly
-observed organizer wording. This milestone is independent of venue data. It
-does not add an organizer-facing portal, and unreviewed extracted text does not
-create trusted organizer records automatically.
+observed organizer wording. The
+[approved draft policy](TECHNICAL_SPECIFICATION.md#approved-direction-for-draft-venues-and-organizers)
+applies to venue and organizer attribution. An owner can inspect flags and
+edit Events in Django Admin.
 
-### Questions to resolve
+The organizer identity workflow and
+[reproducible seed](sources/ntu_organizers.md) are implemented. The seed uses
+public NTU and NTUSU listings, recent event evidence, and recurring organizer
+names from saved Telegram announcements. Catalog migrations and sync preserve
+the stable identity of each organizer.
 
-1. What evidence distinguishes an organizer or co-host from a contact, speaker,
-   performer, venue, sponsor, or incidental named person?
-2. Should explicitly organizing individuals and informal groups share the
-   existing Organizer concept with formal organizations, and are the current
-   attributes sufficient for both?
-3. How often do aliases, renamed groups, identical display names, and ambiguous
-   mentions occur in representative source evidence?
-4. What resolution outcomes and evidence need to remain inspectable when a name
-   resolves, stays unknown, or matches several possible organizers?
-5. What is the smallest owner workflow that can add or link an organizer and
-   resolve newly ingested source evidence consistently?
+### Remaining work
 
-### Candidate directions to evaluate
-
-- Audit frequent real organizer strings before changing the schema. A dedicated
-  alias relationship similar to venue aliases is a likely option if the data
-  demonstrates recurring name variants.
-- Use one consistent resolution policy across canonicalization and manual
-  maintenance. A shared domain service is a likely implementation, but the
-  boundary should follow the workflows that actually need it.
-- Begin with exact or reviewed-alias matches and explicit resolved, unresolved,
-  and ambiguous outcomes. More approximate matching could provide review
-  suggestions if the observed workload justifies it.
-- Start the owner workflow with existing Django Admin capabilities or a small
-  command, then add a specialized interface only if repeated use demonstrates
-  the need.
-- Ensure organizer catalog and alias data needed for the retained trial can be
-  reproduced after a clean rebuild; database-only exploration is not sufficient.
+- Align draft canonicalization with the approved policy for model-selected
+  venue and organizer IDs and explicit organizer corrections.
+- Audit organizer mentions and attribution outcomes across the representative
+  source set. Use real misattributions, unresolved names, and alias collisions
+  to refine the catalog and verify the exit conditions.
+- Continue adding evidence-backed organizers as they appear in source material.
+  Django Admin supports source inspection and direct Event corrections. A
+  dedicated review workflow is outside the current scope.
 
 ### Exit conditions
 
@@ -265,8 +252,8 @@ create trusted organizer records automatically.
 - Every distinct organizer mention in that reviewed evidence is resolved,
   classified as a non-organizer, or explicitly unresolved after fresh
   ingestion.
-- Repeated variants resolve consistently and ambiguous names never create or
-  modify organizer relationships automatically.
+- Source context supports consistent links across name variants. Unresolved
+  wording remains reviewable.
 - The owner can add or link a newly observed organizer and consistently process
   newly ingested source-backed Events.
 - Future canonicalization attaches known organizers consistently without

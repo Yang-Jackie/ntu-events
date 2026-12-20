@@ -15,7 +15,10 @@ from ingestion.canonicalization.decisions.context import (
     build_canonicalization_context,
     match_record,
 )
-from ingestion.canonicalization.decisions.matching import refresh_candidate_matches
+from ingestion.canonicalization.decisions.matching import (
+    checked_candidate_ids,
+    refresh_candidate_matches,
+)
 from ingestion.canonicalization.decisions.projection import automatic_add_proposal
 from ingestion.canonicalization.decisions.provider import (
     CANONICALIZATION_PROMPT_VERSION,
@@ -52,6 +55,7 @@ class DecisionResult:
     model_invocation_id: int | None = None
     target_snapshot_hashes: dict[int, str] = field(default_factory=dict)
     error: Exception | None = None
+    raw_document: dict[str, Any] | None = None
 
     @property
     def failure_event(self) -> str:
@@ -71,9 +75,12 @@ def prepare_decision(
     match_snapshot: list[dict[str, Any]] | None = None,
     model_invocation_id: int | None = None,
     target_snapshot_hashes: dict[int, str] | None = None,
+    raw_document: dict[str, Any] | None = None,
 ) -> DecisionResult:
     """Complete deterministic evidence and the no-match ADD under the workflow lock."""
-    matches = refresh_candidate_matches(candidate, payload) if matches is None else matches
+    if matches is None:
+        checked_ids = checked_candidate_ids(candidate, payload, raw_document)
+        matches = refresh_candidate_matches(candidate, payload, checked_ids=checked_ids)
     snapshot = (
         [match_record(match) for match in matches] if match_snapshot is None else match_snapshot
     )
@@ -96,21 +103,28 @@ def decide_candidate(
     storage: RawContentStorage,
 ) -> DecisionResult:
     """Match and obtain a proposal without creating a plan or changing an Event."""
+    raw_document = _load_raw_document(candidate, storage) if payload.organizers else None
+    checked_ids = checked_candidate_ids(candidate, payload, raw_document)
     with logged_phase("canonicalization.matching"):
-        matches = refresh_candidate_matches(candidate, payload)
+        matches = refresh_candidate_matches(candidate, payload, checked_ids=checked_ids)
         match_snapshot = [match_record(match) for match in matches]
     log_event("canonicalization.matches", match_count=len(matches))
     if not matches:
         log_event("canonicalization.model_bypassed", reason="no_matches")
-        return DecisionResult(proposal=None, matches=matches, match_snapshot=match_snapshot)
+        return DecisionResult(
+            proposal=None, matches=matches, match_snapshot=match_snapshot, raw_document=raw_document
+        )
 
     with logged_phase("canonicalization.context"):
-        raw_document = _load_raw_document(candidate, storage)
+        if raw_document is None:
+            raw_document = _load_raw_document(candidate, storage)
         context = build_canonicalization_context(
             candidate,
             payload,
             raw_document=raw_document,
             match_snapshot=match_snapshot,
+            checked_organizer_ids=checked_ids[0],
+            checked_venue_ids=checked_ids[1],
         )
     result = None
     error: Exception | None = None
@@ -184,6 +198,7 @@ def decide_candidate(
             for record in match_snapshot
         },
         error=error,
+        raw_document=raw_document,
     )
 
 

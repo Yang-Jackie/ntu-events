@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from typing import Any
 
-from organizers.models import Organizer
-
 from ingestion.canonicalization.snapshots import event_snapshot
 from ingestion.contracts import (
     EventCandidatePayload,
@@ -21,6 +19,8 @@ def build_canonicalization_context(
     *,
     raw_document: dict[str, Any],
     match_snapshot: list[dict[str, Any]],
+    checked_organizer_ids: set[int] | None = None,
+    checked_venue_ids: set[int] | None = None,
 ) -> dict[str, Any]:
     return {
         "event_candidate": {
@@ -30,12 +30,10 @@ def build_canonicalization_context(
         },
         "raw_document": raw_document,
         "possible_matches": match_snapshot,
-        "catalog": {
-            "organizers": list(
-                Organizer.objects.order_by("pk").values("id", "name", "organization_type")
-            ),
-            **build_candidate_reference_data(),
-        },
+        "catalog": build_candidate_reference_data(),
+        "checked_organizer_ids": sorted(checked_organizer_ids or ()),
+        "checked_venue_ids": sorted(checked_venue_ids or ()),
+        "source_organizer_id": candidate.source_representation.source.organization_id,
     }
 
 

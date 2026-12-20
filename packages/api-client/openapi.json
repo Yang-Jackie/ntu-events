@@ -753,24 +753,29 @@
                 "type": "object",
                 "properties": {
                     "id": {
-                        "type": "integer"
+                        "type": "integer",
+                        "nullable": true
                     },
                     "name": {
-                        "type": "string"
+                        "type": "string",
+                        "readOnly": true
                     },
                     "organization_type": {
                         "type": "string",
                         "nullable": true
                     },
                     "school_or_unit": {
-                        "type": "string"
+                        "type": "string",
+                        "default": ""
                     },
                     "website_url": {
                         "type": "string",
-                        "format": "uri"
+                        "format": "uri",
+                        "default": ""
                     },
                     "is_official": {
-                        "type": "boolean"
+                        "type": "boolean",
+                        "default": false
                     },
                     "role": {
                         "type": "string",
@@ -787,11 +792,8 @@
                 },
                 "required": [
                     "id",
-                    "is_official",
                     "name",
-                    "organization_type",
-                    "school_or_unit",
-                    "website_url"
+                    "organization_type"
                 ]
             },
             "PaginatedEventListList": {

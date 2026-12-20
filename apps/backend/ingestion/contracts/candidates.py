@@ -35,8 +35,10 @@ class CandidateOccurrence(StrictModel):
 
 
 class CandidateOrganizer(StrictModel):
-    name: str | None = None
-    role: str | None = None
+    name: str | None = Field(default=None, max_length=255)
+    suggested_organizer_id: int | None = None
+    source_excerpt: str | None = Field(default=None, max_length=1000)
+    role: str | None = Field(default=None, max_length=100)
     is_primary: bool = False
 
 

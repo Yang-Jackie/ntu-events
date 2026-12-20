@@ -17,7 +17,7 @@ from .common import (
 
 CANONICALIZATION_SCHEMA_VERSION = "canonicalization-plan-v3"
 # Model-facing constraints can evolve without changing the stored proposal version.
-CANONICALIZATION_OUTPUT_SCHEMA_VERSION = "canonicalization-output-v5"
+CANONICALIZATION_OUTPUT_SCHEMA_VERSION = "canonicalization-output-v6"
 
 
 class CanonicalOccurrenceStatus(StrEnum):
@@ -94,6 +94,7 @@ class RegistrationField(StrEnum):
 
 class OrganizerField(StrEnum):
     ORGANIZER_ID = "ORGANIZER_ID"
+    RAW_NAME = "RAW_NAME"
     ROLE = "ROLE"
     IS_PRIMARY = "IS_PRIMARY"
     POSITION = "POSITION"
@@ -130,10 +131,12 @@ class CanonicalClassificationChange(StrictModel):
 
 
 class CanonicalOrganizerValue(StrictModel):
-    organizer_id: int
+    organizer_id: int | None
     role: str | None
     is_primary: bool
     position: int
+    raw_name: str | None = Field(default=None, max_length=255)
+    source_excerpt: str | None = Field(default=None, max_length=1000)
 
 
 class CanonicalOrganizerChange(StrictModel):
@@ -141,6 +144,7 @@ class CanonicalOrganizerChange(StrictModel):
     id: int | None
     changed_fields: list[OrganizerField]
     value: CanonicalOrganizerValue | None
+    source_excerpt: str | None = Field(default=None, max_length=1000)
 
 
 class CanonicalOccurrenceValue(StrictModel):

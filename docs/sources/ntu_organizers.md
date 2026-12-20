@@ -1,0 +1,53 @@
+# NTU organizer catalog
+
+The reviewed seed lives in
+[`apps/backend/organizers/catalog.json`](../../apps/backend/organizers/catalog.json).
+The organizer migration loads it into PostgreSQL. In Django Admin, open
+**Organizers → Organizers** to inspect the records and aliases. Each catalog
+entry has a stable code and a public source URL.
+
+## Coverage and evidence
+
+The December 2026 seed combines the
+[NTU academic directory](https://www.ntu.edu.sg/footer/a-z-directory),
+[research directory](https://www.ntu.edu.sg/research/research-capabilities/research-institutes-centres),
+[NTUSU Student Experience Fair roster](https://www.ntususg.org/welcome-week),
+[hall councils](https://www.ntu.edu.sg/life-at-ntu/student-life/find-your-tribe/residential-experience/hall-council),
+and school-specific club listings. It includes all 23 hall councils. The full
+CCA directory is on the [student intranet](https://www.ntu.edu.sg/hey/search-stories/detail/7-burning-questions-from-freshmen-answered),
+so public club coverage is partial. Annual fair listings establish group
+identity. Each event still needs its own organizer evidence. The
+[approved draft policy](../TECHNICAL_SPECIFICATION.md#approved-direction-for-draft-venues-and-organizers)
+explains how the model uses that evidence to attribute an event or interpret a
+correction.
+
+Saved Telegram announcements helped identify recurring organizers such as the
+[SCDS Club](https://ntuscds.com/) and
+[MLDA@EEE](https://www.ntu.edu.sg/eee/student-life/mlda). The checked-in file
+stores public sources for those identities. It does not contain the original
+messages or personal contacts.
+
+External entries require event evidence naming the entity as a host or
+co-organizer, such as the
+[Nanyang Blockchain Conference](https://www.ntu.edu.sg/cctf/news-events/news/detail/nanyang-blockchain-conference-2026)
+or the
+[JOIM Singapore Conference](https://www.ntu.edu.sg/business/news-events/events/detail/2026/11/23/default-calendar/joim-conference-singapore).
+Partnerships, sponsorships, and speaker affiliations alone are insufficient.
+External coverage grows as new events provide evidence.
+
+## Maintain the seed
+
+Add the reviewed name, stable code, organization type, and evidence URL to the
+catalog. Add aliases for documented variants and keep codes consistent across
+renames. Use the existing source key if the entry is supported by a page
+already in the file.
+
+```sh
+corepack pnpm organizers:sync
+```
+
+Sync keeps the same database ID for each catalog code. It can adopt a single
+compatible existing row with the same name, preserving its Event and Source
+links. Conflicting records stop the sync and require manual inspection. Sync
+adds catalog aliases and preserves additional aliases and unrelated organizers
+entered in Admin. Processing an event cannot add a registry entry.

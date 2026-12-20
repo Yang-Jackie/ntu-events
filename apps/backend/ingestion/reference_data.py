@@ -6,6 +6,7 @@ from typing import Any
 
 from django.db.models import Prefetch, Q
 from events.models import EventAudience, EventFormat, EventPurpose, EventTopic
+from organizers.models import Organizer
 from venues.models import Venue, VenueAlias
 
 
@@ -18,6 +19,16 @@ def build_candidate_reference_data() -> dict[str, Any]:
             "audiences": _classification_values(EventAudience),
         },
         "venues": _venue_values(),
+        "organizers": [
+            {
+                "id": organizer.pk,
+                "name": organizer.name,
+                "organization_type": organizer.organization_type,
+                "school_or_unit": organizer.school_or_unit,
+                "aliases": sorted(alias.name for alias in organizer.aliases.all()),
+            }
+            for organizer in Organizer.objects.prefetch_related("aliases").order_by("pk")
+        ],
     }
 
 

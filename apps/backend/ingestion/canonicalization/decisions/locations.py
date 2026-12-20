@@ -1,4 +1,4 @@
-"""Apply reviewed location matches to automatic proposals; retain generated evidence."""
+"""Check model-selected venues against reviewed location wording."""
 
 from events.models import EventOccurrence
 from venues.resolution import VenueResolver
@@ -6,26 +6,33 @@ from venues.resolution import VenueResolver
 from ingestion.contracts import AttendanceMode, ObjectOperation, OccurrenceField
 
 
-def resolve_proposal_locations(proposal):
+def supported_venue_ids(resolver, raw_location, attendance_mode, proposed_ids):
+    if attendance_mode == AttendanceMode.ONLINE or not proposed_ids:
+        return []
+    supported = set(resolver.resolve(raw_location).venue_ids)
+    return list(dict.fromkeys(pk for pk in proposed_ids if pk in supported))
+
+
+def check_proposal_locations(proposal):
     effective = proposal.model_copy(deep=True)
     resolver = VenueResolver()
     flags = []
 
     def resolve(value, *, path, raw_location, attendance_mode):
-        result = resolver.resolve(raw_location)
-        ids = [] if attendance_mode == AttendanceMode.ONLINE else list(result.venue_ids)
         previous = value.venue_ids or []
+        ids = supported_venue_ids(resolver, raw_location, attendance_mode, previous)
         value.venue_ids = ids
-        if ids != previous:
+        if ids != previous or (
+            raw_location and not ids and attendance_mode != AttendanceMode.ONLINE
+        ):
             flags.append(
                 {
-                    "code": "VENUE_RESOLUTION_CHANGED",
+                    "code": "VENUE_ID_UNSUPPORTED" if previous else "VENUE_ID_MISSING",
                     "path": path,
-                    "message": "Venue suggestions were checked against reviewed wording.",
+                    "message": "Missing or unsupported venue IDs for this location wording.",
                     "raw_location_text": raw_location,
                     "suggested_venue_ids": previous,
                     "resolved_venue_ids": ids,
-                    "resolution_method": result.method,
                 }
             )
 
@@ -65,6 +72,12 @@ def resolve_proposal_locations(proposal):
                 else current.attendance_mode
             )
             if OccurrenceField.VENUE_IDS not in change.changed_fields:
+                if (
+                    OccurrenceField.RAW_LOCATION_TEXT not in change.changed_fields
+                    and mode != AttendanceMode.ONLINE
+                ):
+                    continue
+                value.venue_ids = []
                 change.changed_fields.append(OccurrenceField.VENUE_IDS)
         else:
             continue  # A description/time update does not overwrite the owner's location.

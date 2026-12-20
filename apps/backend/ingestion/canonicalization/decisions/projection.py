@@ -1,6 +1,3 @@
-from organizers.models import Organizer
-
-from ingestion.canonicalization.normalization import normalize_match_text
 from ingestion.contracts import (
     CanonicalEventCreate,
     CanonicalizationAction,
@@ -16,25 +13,18 @@ from ingestion.http_urls import is_valid_http_url
 
 
 def automatic_add_proposal(payload: EventCandidatePayload) -> CanonicalizationProposal:
-    organizers: list[CanonicalOrganizerValue] = []
-    seen_organizers: set[int] = set()
-    for position, source in enumerate(payload.organizers):
-        if not source.name:
-            continue
-        matches = list(
-            Organizer.objects.filter(normalized_name=normalize_match_text(source.name))[:2]
+    organizers = [
+        CanonicalOrganizerValue(
+            organizer_id=source.suggested_organizer_id,
+            raw_name=source.name,
+            source_excerpt=source.source_excerpt,
+            role=source.role,
+            is_primary=source.is_primary,
+            position=position,
         )
-        if len(matches) != 1 or matches[0].pk in seen_organizers:
-            continue
-        seen_organizers.add(matches[0].pk)
-        organizers.append(
-            CanonicalOrganizerValue(
-                organizer_id=matches[0].pk,
-                role=source.role,
-                is_primary=source.is_primary,
-                position=position,
-            )
-        )
+        for position, source in enumerate(payload.organizers)
+        if source.name or source.suggested_organizer_id is not None
+    ]
     occurrences = []
     projected_occurrence_refs: set[str] = set()
     for item in payload.occurrences:

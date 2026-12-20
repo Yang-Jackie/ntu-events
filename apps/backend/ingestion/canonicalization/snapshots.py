@@ -61,11 +61,12 @@ def event_snapshot(event: Event) -> dict[str, Any]:
         "topics": list(event.topics.order_by("code").values_list("code", flat=True)),
         "purposes": list(event.purposes.order_by("code").values_list("code", flat=True)),
         "audiences": list(event.audiences.order_by("code").values_list("code", flat=True)),
-        "organizers": list(
-            event.eventorganizer_set.order_by("position", "pk").values(
-                "id", "organizer_id", "role", "is_primary", "position"
+        "organizers": [
+            {key: value for key, value in item.items() if key != "raw_name" or value}
+            for item in event.eventorganizer_set.order_by("position", "pk").values(
+                "id", "organizer_id", "raw_name", "role", "is_primary", "position"
             )
-        ),
+        ],
         "occurrences": occurrences,
         "registrations": [
             {
