@@ -1,12 +1,12 @@
 from events.models import EventOccurrence, Registration
 
+from ingestion.canonicalization.plans.sequences import resulting_occurrence_sequences
 from ingestion.contracts import (
     CanonicalOccurrenceChange,
     CanonicalOccurrenceValue,
     CanonicalRegistrationChange,
     CanonicalRegistrationValue,
     ObjectOperation,
-    OccurrenceField,
     RegistrationField,
 )
 
@@ -69,20 +69,7 @@ def merged_registration_value(
 
 
 def validate_final_occurrence_sequences(event, changes, issues) -> None:
-    sequences = {item.pk: item.sequence for item in event.occurrences.all()}
-    next_temporary_id = -1
-    for change in changes:
-        if change.operation == ObjectOperation.REMOVE:
-            sequences.pop(change.id, None)
-        elif change.value is None:
-            # Operation-shape validation owns the rejection of missing values.
-            continue
-        elif change.operation == ObjectOperation.ADD:
-            sequences[next_temporary_id] = change.value.sequence
-            next_temporary_id -= 1
-        elif OccurrenceField.SEQUENCE in change.changed_fields:
-            sequences[change.id] = change.value.sequence
-    values = list(sequences.values())
+    values = resulting_occurrence_sequences(event, changes)
     if None in values or len(values) != len(set(values)):
         issues.append(
             _hard_issue(

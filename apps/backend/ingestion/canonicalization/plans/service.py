@@ -17,6 +17,7 @@ from ingestion.canonicalization.decisions.organizers import (
     check_proposal_organizers,
     organizer_review_flag,
 )
+from ingestion.canonicalization.plans.sequences import assign_missing_occurrence_sequences
 from ingestion.canonicalization.plans.validation.proposal import validate_proposal
 from ingestion.canonicalization.snapshots import event_snapshot_hash
 from ingestion.contracts import (
@@ -131,6 +132,7 @@ def create_plan(
         source_text = (raw_document or {}).get("text") or ""
         with logged_phase("canonicalization.proposal_validation"):
             effective_decision = parsed_decision.model_copy(deep=True)
+            assign_missing_occurrence_sequences(effective_decision, target)
             hard_issues = validate_proposal(
                 candidate, effective_decision, matches=matches, check_registry_links=False
             )

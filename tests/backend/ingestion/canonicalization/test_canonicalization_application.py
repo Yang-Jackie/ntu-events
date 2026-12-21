@@ -7,6 +7,7 @@ from events.models import (
     EventSourceLink,
 )
 from ingestion.canonicalization.application.service import apply_canonicalization_plan
+from ingestion.canonicalization.decisions.projection import automatic_add_proposal
 from ingestion.canonicalization.workflow import canonicalize_candidate
 from ingestion.contracts import (
     AttendanceMode,
@@ -139,6 +140,64 @@ def test_add_can_create_a_separate_event_even_when_matches_exist() -> None:
     assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.application_error
     assert CandidateMatch.objects.filter(event_candidate=review).exists()
     assert Event.objects.count() == 2
+
+
+def test_reconciliation_add_numbers_missing_occurrences_in_list_order() -> None:
+    canonicalize_new_candidate(make_candidate(complete_payload(), identity="first"))
+    payload = complete_payload()
+    payload.occurrences += [payload.occurrences[0].model_copy(update={"local_ref": "session-2"})]
+    review = make_candidate(payload, identity="follow-up")
+    proposal = automatic_add_proposal(payload)
+    for occurrence in proposal.add_event.occurrences:
+        occurrence.sequence = None
+
+    plan = canonicalize_candidate(
+        review.pk, expected_version=review.edit_version, decision=proposal
+    )
+
+    assert plan.status == CanonicalizationPlanStatus.APPLIED
+    assert CandidateMatch.objects.filter(event_candidate=review).exists()
+    assert list(plan.target_event.occurrences.values_list("sequence", flat=True)) == [1, 2]
+    assert [item["sequence"] for item in plan.generated_proposal["add_event"]["occurrences"]] == [
+        None,
+        None,
+    ]
+
+
+@pytest.mark.parametrize(("existing_sequence", "assigned_sequence"), [(2, 4), (32767, 0)])
+def test_reconciliation_update_assigns_numbers_to_new_occurrences(
+    existing_sequence, assigned_sequence
+) -> None:
+    first = canonicalize_new_candidate(make_candidate(complete_payload(), identity="first"))
+    event = first.canonicalization_plan.target_event
+    original = event.occurrences.get()
+    original.sequence = existing_sequence
+    original.save(update_fields=("sequence",))
+    candidate = make_candidate(complete_payload(), identity="follow-up")
+    proposal = update_description_proposal(event.pk, "A follow-up adds two sessions.")
+    first_new = automatic_add_proposal(complete_payload()).add_event.occurrences[0]
+    first_new.label = "Number assigned by backend"
+    first_new.sequence = None
+    second_new = first_new.model_copy(
+        update={"client_ref": "additional-2", "label": "Explicit order", "sequence": 3}
+    )
+    proposal.occurrence_changes = [
+        CanonicalOccurrenceChange(
+            operation=ObjectOperation.ADD, id=None, changed_fields=[], value=value
+        )
+        for value in (first_new, second_new)
+    ]
+
+    plan = canonicalize_candidate(
+        candidate.pk, expected_version=candidate.edit_version, decision=proposal
+    )
+
+    assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.application_error
+    original.refresh_from_db()
+    assert original.sequence == existing_sequence
+    assert event.occurrences.get(label=first_new.label).sequence == assigned_sequence
+    assert event.occurrences.get(label=second_new.label).sequence == 3
+    assert plan.generated_proposal["occurrence_changes"][0]["value"]["sequence"] is None
 
 
 def test_nonexistent_proposed_venue_is_flagged_without_blocking_the_event() -> None:
