@@ -456,12 +456,20 @@ use explicit ADD_CODES, REMOVE_CODES, or REPLACE_CODES operations; an empty
 replacement explicitly clears that classification kind. LINK_ONLY contains no
 canonical mutations. Event-to-Event merging is outside this workflow.
 
-Before validation, the backend fills in omitted sequence numbers on newly
-added occurrences. For a new Event it assigns free numbers starting at 1 in
-proposal order. When adding occurrences to an existing Event it starts after
-the highest reserved number and uses earlier free slots if it reaches the
-storage limit. Explicit sequence changes still pass the same range and
-uniqueness checks. Every new occurrence still requires a start date.
+Before validation, the backend prepares the effective proposal of a generated
+plan. It first omits each newly added occurrence that has no start date, such
+as a series session the source names without dating, together with any
+registration scoped to that occurrence. Each omission records an
+`UNDATED_OCCURRENCE_OMITTED` or `UNDATED_OCCURRENCE_REGISTRATION_OMITTED` domain
+flag whose path refers to the unchanged generated proposal. The rest of the
+plan proceeds; an UPDATE left without changes becomes LINK_ONLY. Changes to
+existing occurrences and owner repairs to a plan still require valid dates.
+
+The backend then fills in omitted sequence numbers on newly added occurrences.
+For a new Event it assigns free numbers starting at 1 in proposal order. When
+adding occurrences to an existing Event it starts after the highest reserved
+number and uses earlier free slots if it reaches the storage limit. Explicit
+sequence changes still pass the same range and uniqueness checks.
 
 Proposal shape, target membership, child ownership, required fields, catalog
 references, and supported classification codes are hard application checks. A

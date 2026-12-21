@@ -17,7 +17,10 @@ from ingestion.canonicalization.decisions.organizers import (
     check_proposal_organizers,
     organizer_review_flag,
 )
-from ingestion.canonicalization.plans.sequences import assign_missing_occurrence_sequences
+from ingestion.canonicalization.plans.sequences import (
+    assign_missing_occurrence_sequences,
+    omit_undated_occurrence_additions,
+)
 from ingestion.canonicalization.plans.validation.proposal import validate_proposal
 from ingestion.canonicalization.snapshots import event_snapshot_hash
 from ingestion.contracts import (
@@ -132,6 +135,8 @@ def create_plan(
         source_text = (raw_document or {}).get("text") or ""
         with logged_phase("canonicalization.proposal_validation"):
             effective_decision = parsed_decision.model_copy(deep=True)
+            omission_flags = omit_undated_occurrence_additions(effective_decision)
+            link_only_if_unchanged(effective_decision)
             assign_missing_occurrence_sequences(effective_decision, target)
             hard_issues = validate_proposal(
                 candidate, effective_decision, matches=matches, check_registry_links=False
@@ -167,16 +172,7 @@ def create_plan(
                                 item.suggested_organizer_id, item.name, item.source_excerpt
                             )
                         )
-            if effective_decision.action == CanonicalizationAction.UPDATE and not any(
-                (
-                    effective_decision.event_changes,
-                    effective_decision.classification_changes,
-                    effective_decision.organizer_changes,
-                    effective_decision.occurrence_changes,
-                    effective_decision.registration_changes,
-                )
-            ):
-                effective_decision.action = CanonicalizationAction.LINK_ONLY
+            link_only_if_unchanged(effective_decision)
             for issue in validate_proposal(candidate, effective_decision, matches=matches):
                 if issue not in hard_issues:
                     hard_issues.append(issue)
@@ -203,7 +199,7 @@ def create_plan(
             generated_proposal=generated,
             effective_proposal=effective_decision.model_dump(mode="json"),
             validation_issues=hard_issues,
-            domain_flags=domain_flags or [],
+            domain_flags=(domain_flags or []) + omission_flags,
             grounding_flags=(grounding_flags or [])
             + location_flags
             + organizer_flags
@@ -280,6 +276,20 @@ def record_decision_failure(plan: CanonicalizationPlan, error: Exception) -> Non
     plan.application_error = f"Canonicalization model failed: {error}"[:2000]
     plan.status = CanonicalizationPlanStatus.REVIEW_REQUIRED
     plan.save(update_fields=("application_error", "status", "updated_at"))
+
+
+def link_only_if_unchanged(proposal: CanonicalizationProposal) -> None:
+    """Record an UPDATE whose effective changes were all removed as LINK_ONLY."""
+    if proposal.action == CanonicalizationAction.UPDATE and not any(
+        (
+            proposal.event_changes,
+            proposal.classification_changes,
+            proposal.organizer_changes,
+            proposal.occurrence_changes,
+            proposal.registration_changes,
+        )
+    ):
+        proposal.action = CanonicalizationAction.LINK_ONLY
 
 
 def synthesis_flags(payload, proposal) -> list[dict[str, Any]]:

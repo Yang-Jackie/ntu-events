@@ -17,10 +17,14 @@ from ingestion.contracts import (
     CanonicalizationAction,
     CanonicalizationProposal,
     CanonicalOccurrenceChange,
+    CanonicalRegistrationChange,
+    CanonicalRegistrationValue,
     ClassificationKind,
     ClassificationOperation,
     ObjectOperation,
     OccurrenceField,
+    RegistrationScope,
+    TimePrecision,
 )
 from ingestion.models import (
     CandidateMatch,
@@ -198,6 +202,123 @@ def test_reconciliation_update_assigns_numbers_to_new_occurrences(
     assert event.occurrences.get(label=first_new.label).sequence == assigned_sequence
     assert event.occurrences.get(label=second_new.label).sequence == 3
     assert plan.generated_proposal["occurrence_changes"][0]["value"]["sequence"] is None
+
+
+def undated_session(client_ref: str, label: str):
+    session = automatic_add_proposal(complete_payload()).add_event.occurrences[0]
+    return session.model_copy(
+        update={
+            "client_ref": client_ref,
+            "label": label,
+            "sequence": None,
+            "start_date": None,
+            "start_time": None,
+            "time_precision": TimePrecision.UNKNOWN,
+        }
+    )
+
+
+def session_registration(client_ref: str) -> CanonicalRegistrationValue:
+    return CanonicalRegistrationValue(
+        name="Session sign-up",
+        scope=RegistrationScope.OCCURRENCE,
+        occurrence_id=None,
+        occurrence_client_ref=client_ref,
+        url="https://example.com/session-sign-up",
+        opens_date=None,
+        opens_time=None,
+        closes_date=None,
+        closes_time=None,
+        instructions=None,
+    )
+
+
+def test_update_omits_undated_new_sessions_and_applies_the_remaining_changes() -> None:
+    first = canonicalize_new_candidate(make_candidate(complete_payload(), identity="first"))
+    event = first.canonicalization_plan.target_event
+    candidate = make_candidate(complete_payload(), identity="series")
+    proposal = update_description_proposal(event.pk, "The series lists its next sessions.")
+    proposal.occurrence_changes = [
+        CanonicalOccurrenceChange(
+            operation=ObjectOperation.ADD,
+            id=None,
+            changed_fields=[],
+            value=undated_session("nlp", "Introduction to NLP"),
+        )
+    ]
+    proposal.registration_changes = [
+        CanonicalRegistrationChange(
+            operation=ObjectOperation.ADD,
+            id=None,
+            changed_fields=[],
+            value=session_registration("nlp"),
+        )
+    ]
+
+    plan = canonicalize_candidate(
+        candidate.pk, expected_version=candidate.edit_version, decision=proposal
+    )
+
+    assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.validation_issues
+    event.refresh_from_db()
+    assert event.description == "The series lists its next sessions."
+    assert event.occurrences.count() == 1
+    assert not event.registrations.exists()
+    assert [(flag["code"], flag["path"]) for flag in plan.domain_flags] == [
+        ("UNDATED_OCCURRENCE_OMITTED", "occurrence_changes.0"),
+        ("UNDATED_OCCURRENCE_REGISTRATION_OMITTED", "registration_changes.0"),
+    ]
+    assert plan.domain_flags[0]["label"] == "Introduction to NLP"
+    assert plan.generated_proposal["occurrence_changes"][0]["value"]["start_date"] is None
+    assert plan.effective_proposal["occurrence_changes"] == []
+
+
+def test_update_with_only_undated_sessions_becomes_a_flagged_link() -> None:
+    first = canonicalize_new_candidate(make_candidate(complete_payload(), identity="first"))
+    event = first.canonicalization_plan.target_event
+    candidate = make_candidate(complete_payload(), identity="series")
+    proposal = update_description_proposal(event.pk, "unused")
+    proposal.event_changes = []
+    proposal.occurrence_changes = [
+        CanonicalOccurrenceChange(
+            operation=ObjectOperation.ADD,
+            id=None,
+            changed_fields=[],
+            value=undated_session("cv", "CV workshop"),
+        )
+    ]
+
+    plan = canonicalize_candidate(
+        candidate.pk, expected_version=candidate.edit_version, decision=proposal
+    )
+
+    assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.validation_issues
+    assert plan.action == CanonicalizationAction.LINK_ONLY
+    assert plan.domain_flags[0]["code"] == "UNDATED_OCCURRENCE_OMITTED"
+    assert event.occurrences.count() == 1
+    assert EventSourceLink.objects.filter(event=event).count() == 2
+
+
+def test_reconciliation_add_keeps_dated_sessions_and_flags_undated_ones() -> None:
+    canonicalize_new_candidate(make_candidate(complete_payload(), identity="first"))
+    payload = complete_payload()
+    candidate = make_candidate(payload, identity="separate")
+    proposal = automatic_add_proposal(payload)
+    proposal.add_event.occurrences[0].sequence = None
+    proposal.add_event.occurrences.append(undated_session("later", "Later session"))
+    proposal.add_event.registrations = [session_registration("later")]
+
+    plan = canonicalize_candidate(
+        candidate.pk, expected_version=candidate.edit_version, decision=proposal
+    )
+
+    assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.validation_issues
+    assert list(plan.target_event.occurrences.values_list("sequence", flat=True)) == [1]
+    assert not plan.target_event.registrations.exists()
+    assert [flag["path"] for flag in plan.domain_flags] == [
+        "add_event.occurrences.1",
+        "add_event.registrations.0",
+    ]
 
 
 def test_nonexistent_proposed_venue_is_flagged_without_blocking_the_event() -> None:
