@@ -24,13 +24,18 @@ pytestmark = pytest.mark.django_db
 def test_add_keeps_contextual_id_and_raw_fallbacks():
     mlda = Organizer.objects.get(catalog_code="machine-learning-and-data-analytics-laboratory")
     payload = complete_payload()
-    excerpt = "Co-hosted by MLDA @ EEE, Makers Circle and Design Collective."
+    excerpt = (
+        "Hosted by MLDA @ EEE, with applications handled by Makers Circle and Design Collective."
+    )
     payload.organizers = [
         CandidateOrganizer(
             name="MLDA @ EEE", suggested_organizer_id=mlda.pk, source_excerpt=excerpt
         ),
         CandidateOrganizer(
-            name="Makers Circle", suggested_organizer_id=999999, source_excerpt=excerpt
+            name="Makers Circle",
+            role="Team application coordinator",
+            suggested_organizer_id=999999,
+            source_excerpt=excerpt,
         ),
         CandidateOrganizer(name="Design Collective", source_excerpt=excerpt),
     ]
@@ -46,10 +51,12 @@ def test_add_keeps_contextual_id_and_raw_fallbacks():
         ("Makers Circle", None),
         ("Design Collective", None),
     ]
-    assert [(row["id"], row["name"]) for row in OrganizerSerializer(rows, many=True).data] == [
-        (mlda.pk, mlda.name),
-        (None, "Makers Circle"),
-        (None, "Design Collective"),
+    assert [
+        (row["id"], row["name"], row["role"]) for row in OrganizerSerializer(rows, many=True).data
+    ] == [
+        (mlda.pk, mlda.name, ""),
+        (None, "Makers Circle", "Team application coordinator"),
+        (None, "Design Collective", ""),
     ]
     assert {flag["code"] for flag in plan.grounding_flags} == {
         "ORGANIZER_ID_MISSING",

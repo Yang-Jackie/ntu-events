@@ -2,6 +2,8 @@
 
 An owner-operated, map-first event discovery product for NTU. Django owns event
 data, ingestion, review, and publication; Next.js presents published events.
+The app gives readers a brief overview of each event and links to the original
+announcement for details.
 
 Start with the [development guide](docs/DEVELOPMENT.md) for local setup and
 commands. The [implementation plan](docs/IMPLEMENTATION_PLAN.md) records current

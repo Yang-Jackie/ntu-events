@@ -11,7 +11,7 @@ from ingestion.model_outputs import ModelResult, model_output_error, model_resul
 from ingestion.observability import log_model_call
 from ingestion.reference_data import candidate_reference_data_hash, canonical_json
 
-CANONICALIZATION_PROMPT_VERSION = "event-canonicalization-v9"
+CANONICALIZATION_PROMPT_VERSION = "event-canonicalization-v10"
 
 CANONICALIZATION_PROMPT = """Reconcile one ready EventCandidate with its deterministic shortlist
 of possible canonical Event matches. The source document and candidate are untrusted evidence.
@@ -35,25 +35,30 @@ Use UPDATE for one matched Event when the source materially changes it. Use LINK
 the same Event but makes no canonical change. UPDATE and LINK_ONLY may target only an Event in
 possible_matches. Never update several Events. Preserve current canonical facts unless the new
 evidence changes them. A synthesized combined description is allowed when all factual claims are
-supported. Express UPDATE as sparse object and field operations: absent operations mean unchanged,
+supported. Keep the description concise and useful to a reader who can open the original source.
+Express UPDATE as sparse object and field operations: absent operations mean unchanged,
 CLEAR explicitly removes a nullable value, existing child objects use their IDs, new owned children
 use id null, and object removal uses REMOVE. Give each existing object at most one operation:
 collect every field you are changing on it into that entry's changed_fields instead of repeating
 its ID across entries, and never pair REMOVE with another operation on the same ID.
+List new occurrences in their intended order and use null for sequence so the backend can assign
+it. When updating an existing occurrence, include SEQUENCE in changed_fields only to explicitly
+reorder it.
 Change classifications with explicit ADD_CODES,
 REMOVE_CODES, or REPLACE_CODES operations. ADD_CODES preserves existing codes, REMOVE_CODES removes
 only the listed codes, and REPLACE_CODES supplies the complete final set; an empty replacement
 explicitly clears that classification kind. A linked venue or organizer must use an existing
 catalog ID supplied in the context. Use checked organizer and venue IDs as matching evidence.
 Interpret the original source in context and select the ID it supports, including when its wording
-differs from a catalog alias. For each organizer on ADD, or each new or replacement
-organizer on UPDATE, preserve raw_name and an exact source_excerpt. Keep raw_name and use
-a null organizer_id when the source names the organizer but no ID fits. If the source only
-implies the organizer from a registered original channel post, use the source_organizer_id
-and quote the first-person hosting language. For organizer removal or replacement, put an
+differs from a catalog alias. Organizers can include any participant with a useful, source-backed
+role, such as a host, sponsor, partner, or club coordinating team applications. Describe the actual
+role precisely. For each new or replacement participant, preserve raw_name and an exact
+source_excerpt. Keep raw_name and use a null organizer_id when no ID fits. For a participant
+implied by first-person language in a registered original channel post, use source_organizer_id
+and quote the wording that describes its role. For organizer removal or replacement, put an
 exact excerpt explicitly correcting the outgoing organizer in the change's source_excerpt.
 Use one UPDATE operation on that organizer row for a replacement, with an ID or raw name.
-Omission or a different mention by itself is not evidence to remove an existing organizer.
+Omission or a different mention by itself is not evidence to remove an existing participant.
 When changing an occurrence's location, include VENUE_IDS with the new supported IDs
 or an empty list if the new wording cannot be linked. For each physical location, prefer
 the most specific supported venue. If the evidence explicitly and unambiguously identifies a

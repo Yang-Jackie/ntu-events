@@ -120,11 +120,16 @@ Aim for clear active filters, understandable connections between places and
 results, and easy movement between discovery and details. How map movement
 changes results is a design choice to test.
 
-Make title, schedule, place or online access, and the next useful action easy
-to understand. Reveal organizer, audience, classifications, and other details
-where helpful, without giving every field equal visual weight. Event timing and
-registration deadlines answer different questions. Missing or uncertain facts
-stay explicit, and registration remains external.
+Present each event as a concise brief with an easy path to the original
+announcement. Readers use the brief to find relevant events and consult the
+source for full details before acting. Prioritize the title, schedule, place or
+online access, and the next useful action. Include audience, classifications,
+and other context when it helps. Keep missing or uncertain information explicit
+and distinguish the event schedule from registration deadlines.
+
+Include useful, source-backed roles to explain who is involved. A host, partner,
+sponsor, or group coordinating team applications may help a reader understand
+the event. Use the role the source supports when describing that involvement.
 
 Online and unresolved-location events still need a useful discovery path.
 Physical-location filters may exclude them, with that effect made clear.
@@ -172,15 +177,14 @@ User trust has priority over maximum automation.
 
 The product should:
 
-- Preserve source provenance
+- Preserve source provenance and keep the original announcement accessible
 - Avoid fabricating missing details
 - Make ambiguity and conflicts reviewable
 - Withhold unreliable items from discovery
 - Support manual corrections
 - Keep reruns from creating accidental duplicates or applying changes against
   stale event data
-- Keep important source material linked to the resulting event
-- Direct users to the original source for final verification and registration
+- Provide the external registration link when the source supplies one
 
 Manual corrections to source-derived event information are immediate edits, not
 durable overrides. Later source updates may replace them. Publication and

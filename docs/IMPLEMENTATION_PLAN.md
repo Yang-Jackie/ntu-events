@@ -237,7 +237,7 @@ the stable identity of each organizer.
 ### Remaining work
 
 - Audit organizer mentions and attribution outcomes across the representative
-  source set. Use real misattributions, unresolved names, and alias collisions to
+  source set. Use unclear roles, unresolved names, and alias collisions to
   refine the catalog and verify the exit conditions. Review venue wording flags
   and building-level choices where the registry contains a precise room.
 - Decide whether to extend the draft policy to already-published Events. Keep
@@ -251,9 +251,8 @@ the stable identity of each organizer.
 
 - The milestone establishes and documents a source-grounded organizer identity
   rule using representative source evidence.
-- Every distinct organizer mention in that reviewed evidence is resolved,
-  classified as a non-organizer, or explicitly unresolved after fresh
-  ingestion.
+- Useful, source-backed participant roles appear with a registry link when
+  known or raw wording when unresolved after fresh ingestion.
 - Source context supports consistent links across name variants. Unresolved
   wording remains reviewable.
 - The owner can add or link a newly observed organizer and consistently process

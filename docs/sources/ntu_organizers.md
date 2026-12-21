@@ -16,7 +16,7 @@ The December 2026 seed combines the
 and school-specific club listings. It includes all 23 hall councils. The full
 CCA directory is on the [student intranet](https://www.ntu.edu.sg/hey/search-stories/detail/7-burning-questions-from-freshmen-answered),
 so public club coverage is partial. Annual fair listings establish group
-identity. Each event still needs its own organizer evidence. The
+identity. Each Event needs its own evidence for the participant's role. The
 [draft attribution policy](../TECHNICAL_SPECIFICATION.md#model-led-attribution-for-drafts)
 explains how the model uses that evidence to attribute an event or interpret a
 correction.
@@ -27,13 +27,14 @@ Saved Telegram announcements helped identify recurring organizers such as the
 stores public sources for those identities. It does not contain the original
 messages or personal contacts.
 
-External entries require event evidence naming the entity as a host or
-co-organizer, such as the
+External entries can include groups with useful, explicit event roles, such as
+hosts, sponsors, partners, and team coordinators. Review the public evidence for
+the group's identity and role before adding it to the catalog. Existing
+examples include the
 [Nanyang Blockchain Conference](https://www.ntu.edu.sg/cctf/news-events/news/detail/nanyang-blockchain-conference-2026)
 or the
 [JOIM Singapore Conference](https://www.ntu.edu.sg/business/news-events/events/detail/2026/11/23/default-calendar/joim-conference-singapore).
-Partnerships, sponsorships, and speaker affiliations alone are insufficient.
-External coverage grows as new events provide evidence.
+External coverage grows as new events provide evidence of these roles.
 
 ## Maintain the seed
 

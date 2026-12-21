@@ -320,12 +320,13 @@ effect during future planning. Existing Events can be edited in Admin.
 
 ### Organizer resolution
 
-The current extraction step receives the organizer registry with reviewed names
-and aliases. It records each apparent organizer's name as written, role, source
-excerpt, and optional selected ID. A first-person invitation can support the
-registered source's organizer when the owner maintains the source association
-and the Telegram post is original. Forwarded invitations do not support that
-inference.
+Extraction receives the organizer registry with reviewed names and aliases.
+Organizer records can describe hosts and other participants whose roles help
+readers understand the event. The model records the name as written, the stated
+role, a source excerpt, and an optional ID. For example, a club coordinating team
+applications can be recorded with that role. First-person wording in an original
+Telegram post can identify a participant when the owner has associated the
+source with that organizer. Forwarded invitations do not support that inference.
 
 Duplicate matching and updates to Events outside DRAFT still check the selected
 IDs against the registry names and aliases and the source excerpt. For these
@@ -334,9 +335,9 @@ when the excerpt occurs in the source, names the outgoing organizer, and lacks
 a short list of uncertainty words. The reconciliation prompt asks for an
 explicit correction.
 
-The Event API displays the registry name for a linked organizer and the raw
-name for an unlinked organizer. Unlinked entries return a null ID and do not
-contribute to Event deduplication.
+The Event API returns the registry name for a linked organizer and the raw
+name for an unlinked organizer. It includes the stated role where available.
+Unlinked entries have a null ID and contribute no organizer signal to matching.
 
 ### Model-led attribution for drafts
 
@@ -350,8 +351,8 @@ policy when the matched Event is DRAFT.
   the context supports it, even if the wording differs from a registry alias.
 - The model decides whether the source explicitly corrects an organizer
   attribution. It can remove the outgoing organizer without a replacement,
-  or replace it with a linked organizer or a source-backed raw name. The absence
-  of a name or the addition of a co-host alone does not imply removal.
+  or replace it with a linked organizer or a source-backed raw name. An omitted
+  name or a new participant alone does not imply removal.
 - The backend checks that IDs refer to existing registry records and that a
   linked venue meets the existing eligibility rules. It drops invalid links,
   retains available raw wording, and flags missing or invalid links for review.
@@ -467,8 +468,8 @@ references, and supported classification codes are hard application checks. A
 failure rejects the whole plan and writes none of it. Domain-plausibility and
 grounding concerns can be recorded without rejecting a plan. Current automatic
 grounding flags cover synthesized descriptions and venue and organizer checks.
-A model may synthesize a combined description. Unsupported factual claims are
-grounding concerns.
+A model may synthesize a concise combined description with supported facts.
+The original announcement carries the full context for readers.
 
 Object-operation shape and child ownership are checked before projecting the
 resulting Event graph. Missing ADD/UPDATE values and malformed direct planning

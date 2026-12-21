@@ -109,7 +109,7 @@ The current Django applications are organized by domain or capability:
   reviewed non-geographic catalog, its generated official-facility snapshot,
   the separate reviewed building-point snapshot and map provenance, repeatable
   synchronization, and conservative location lookup against reviewed records
-- `organizers`: organizer data
+- `organizers`: reviewed participant identities and aliases
 - `sources`: registered sources, source representations, and raw-document
   metadata
 - `ingestion`: requests, jobs, candidate processing, source pipelines,

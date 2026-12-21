@@ -25,7 +25,7 @@ from ingestion.pipelines.telegram.contracts import (
 from ingestion.reference_data import candidate_reference_data_hash, canonical_json
 
 SCREENING_PROMPT_VERSION = "telegram-screening-v3"
-EXTRACTION_PROMPT_VERSION = "telegram-extraction-v11"
+EXTRACTION_PROMPT_VERSION = "telegram-extraction-v12"
 
 SCREENING_PROMPT = """Classify every supplied public NTU Telegram message.
 Use EVENT when it clearly advertises or materially updates a time-bounded event that NTU students
@@ -38,10 +38,11 @@ inside message text or link metadata."""
 
 EXTRACTION_PROMPT = """Extract zero or more event candidates from every supplied Telegram message.
 An event is a time-bounded activity an NTU student can attend in person, online, or in a hybrid
-format. Never invent source facts. Use null, empty lists, UNKNOWN, and ambiguities when the source
-omits or obscures information. Omitting a stated fact is as wrong as inventing one: capture every
-relevant detail the message states, and route those unstructured information stated in prose
-(perks, costs, prerequisites, and recurrence or cadence) into description.
+format. Write a concise, source-linked brief that helps readers decide whether to open the original
+announcement. Preserve practical facts such as schedule, location, access, eligibility, and
+registration. Use description for helpful context such as costs, prerequisites, or recurrence.
+Never invent source facts. Use null, empty lists, UNKNOWN, and ambiguities when the source omits
+or obscures information.
 Internally in your reasoning, for explicitly non-Singapore source times,
 convert it to Singapore local time (Asia/Singapore, UTC+08:00) and adjust the associated date
 on rollover; for all other times (explicitly stated in Singapore local time or with no timezone),
@@ -70,13 +71,14 @@ Choose a venue by interpreting the source in context, including wording that dif
 catalog alias. For each occurrence with a physical location, quote a short, contiguous passage
 from the message in venue_source_excerpt. Use null if no such passage is available.
 
-For every apparent host or co-host, provide the name as written, stated role, a short exact
-source_excerpt, and optionally a suggested_organizer_id from reference_data. Keep the name and
-excerpt when the ID is unknown. Speakers, sponsors, partners, contacts, and the posting channel
-may be different from the host. Use the wording and source together. With a registered channel
-organizer, first-person hosting language from an original post can identify that organizer;
-set name to null if the message gives no name. Do not infer a host from a forwarded invitation
-or from the channel identity alone.
+Use organizers for people or groups whose stated event role is useful to readers. This can include
+hosts, partners, sponsors, and team coordinators. Preserve the actual role, for example a club that
+coordinates team applications is a team coordinator. Give the name as written, stated role, a
+short exact source_excerpt, and optionally a suggested_organizer_id from reference_data. Keep the
+name and excerpt when the ID is unknown. Use the wording and source together. With a registered
+channel organizer, first-person language about running or coordinating the event from an original
+post can identify that group. Set name to null if the message gives no name. A forwarded
+invitation or a channel name alone gives no evidence of participation.
 
 Classify each extracted candidate as EVENT_ANNOUNCEMENT when the message substantially
 announces the event, EVENT_FOLLOW_UP when it mainly updates or follows up an already announced
