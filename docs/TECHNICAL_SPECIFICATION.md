@@ -441,11 +441,14 @@ not a prerequisite for the Event API; revisit it when observed duplicates or
 false matches show that adjustment is needed.
 
 No qualifying match creates an ADD plan automatically, including for sparse
-follow-ups. When matches exist, the reconciliation model receives the candidate
-payload, raw source document, current catalog, and complete snapshots of up to
-five possible Events. It must choose exactly one ADD, UPDATE, or LINK_ONLY
-action against at most one Event. Multiple matches are alternatives, never
-several mutation targets.
+follow-ups. That ADD keeps only the candidate's classification codes that are
+active for each kind. Each kind with omitted codes, such as a purpose code
+placed under topics, records an `UNSUPPORTED_CLASSIFICATION_OMITTED` domain
+flag listing them. When matches exist, the reconciliation model receives the
+candidate payload, raw source document, current catalog, and complete snapshots
+of up to five possible Events. It must choose exactly one ADD, UPDATE, or
+LINK_ONLY action against at most one Event. Multiple matches are alternatives,
+never several mutation targets.
 
 `CanonicalizationPlan` preserves the immutable generated proposal separately
 from its editable effective proposal. ADD carries a complete new Event graph.
@@ -473,7 +476,8 @@ sequence changes still pass the same range and uniqueness checks.
 
 Proposal shape, target membership, child ownership, required fields, catalog
 references, and supported classification codes are hard application checks. A
-failure rejects the whole plan and writes none of it. Domain-plausibility and
+failure rejects the whole plan and writes none of it. This includes unsupported
+codes in a reconciliation proposal or an owner repair. Domain-plausibility and
 grounding concerns can be recorded without rejecting a plan. Current automatic
 grounding flags cover synthesized descriptions and venue and organizer checks.
 A model may synthesize a concise combined description with supported facts.

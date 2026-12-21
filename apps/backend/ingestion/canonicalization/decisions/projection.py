@@ -1,3 +1,7 @@
+from typing import Any
+
+from events.models import EventAudience, EventFormat, EventPurpose, EventTopic
+
 from ingestion.contracts import (
     CanonicalEventCreate,
     CanonicalizationAction,
@@ -10,6 +14,13 @@ from ingestion.contracts import (
     TimePrecision,
 )
 from ingestion.http_urls import is_valid_http_url
+
+CLASSIFICATION_FACETS = {
+    "formats": EventFormat,
+    "topics": EventTopic,
+    "purposes": EventPurpose,
+    "audiences": EventAudience,
+}
 
 
 def automatic_add_proposal(payload: EventCandidatePayload) -> CanonicalizationProposal:
@@ -106,10 +117,10 @@ def automatic_add_proposal(payload: EventCandidatePayload) -> CanonicalizationPr
             description=payload.description,
             image_reference=(payload.image_url if is_valid_http_url(payload.image_url) else None),
             audience_notes=None,
-            formats=payload.formats.supported_codes,
-            topics=payload.topics.supported_codes,
-            purposes=payload.purposes.supported_codes,
-            audiences=payload.audiences.supported_codes,
+            **{
+                facet: _active_codes(model, getattr(payload, facet).supported_codes)
+                for facet, model in CLASSIFICATION_FACETS.items()
+            },
             organizers=organizers,
             occurrences=occurrences,
             registrations=registrations,
@@ -120,3 +131,30 @@ def automatic_add_proposal(payload: EventCandidatePayload) -> CanonicalizationPr
         occurrence_changes=[],
         registration_changes=[],
     )
+
+
+def omitted_classification_flags(
+    payload: EventCandidatePayload, proposal: CanonicalizationProposal
+) -> list[dict[str, Any]]:
+    """Flag candidate codes that the automatic ADD left out as unsupported."""
+    flags = []
+    for facet in CLASSIFICATION_FACETS:
+        kept = set(getattr(proposal.add_event, facet))
+        omitted = sorted(set(getattr(payload, facet).supported_codes) - kept)
+        if omitted:
+            flags.append(
+                {
+                    "code": "UNSUPPORTED_CLASSIFICATION_OMITTED",
+                    "path": f"candidate.{facet}.supported_codes",
+                    "message": f"Unsupported {facet} codes were left out of the new Event.",
+                    "codes": omitted,
+                }
+            )
+    return flags
+
+
+def _active_codes(model, codes: list[str]) -> list[str]:
+    active = set(
+        model.objects.filter(is_active=True, code__in=codes).values_list("code", flat=True)
+    )
+    return [code for code in codes if code in active]

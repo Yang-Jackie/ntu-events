@@ -19,7 +19,10 @@ from ingestion.canonicalization.decisions.matching import (
     checked_candidate_ids,
     refresh_candidate_matches,
 )
-from ingestion.canonicalization.decisions.projection import automatic_add_proposal
+from ingestion.canonicalization.decisions.projection import (
+    automatic_add_proposal,
+    omitted_classification_flags,
+)
 from ingestion.canonicalization.decisions.provider import (
     CANONICALIZATION_PROMPT_VERSION,
     CanonicalizationDecisionProvider,
@@ -56,6 +59,7 @@ class DecisionResult:
     target_snapshot_hashes: dict[int, str] = field(default_factory=dict)
     error: Exception | None = None
     raw_document: dict[str, Any] | None = None
+    domain_flags: list[dict[str, Any]] = field(default_factory=list)
 
     @property
     def failure_event(self) -> str:
@@ -84,14 +88,17 @@ def prepare_decision(
     snapshot = (
         [match_record(match) for match in matches] if match_snapshot is None else match_snapshot
     )
+    domain_flags = []
     if proposal is None and not matches:
         proposal = automatic_add_proposal(payload)
+        domain_flags = omitted_classification_flags(payload, proposal)
     return DecisionResult(
         proposal=proposal,
         matches=matches,
         match_snapshot=snapshot,
         model_invocation_id=model_invocation_id,
         target_snapshot_hashes=target_snapshot_hashes or {},
+        domain_flags=domain_flags,
     )
 
 

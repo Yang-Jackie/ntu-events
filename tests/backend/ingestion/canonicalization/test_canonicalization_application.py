@@ -335,18 +335,43 @@ def test_nonexistent_proposed_venue_is_flagged_without_blocking_the_event() -> N
     assert not plan.target_event.occurrences.get().venues.exists()
 
 
-def test_unsupported_classification_rejects_the_entire_plan() -> None:
+def test_automatic_add_omits_unsupported_classification_codes_with_a_flag() -> None:
     payload = complete_payload()
-    payload.formats = CandidateControlledValues(supported_codes=["NOT_SUPPORTED"])
+    # A purpose code placed under topics, as observed in extraction output.
+    payload.topics = CandidateControlledValues(
+        supported_codes=["COMPUTING_TECHNOLOGY", "CAREER_RECRUITMENT"]
+    )
 
     review = canonicalize_new_candidate(make_candidate(payload))
 
     plan = review.canonicalization_plan
+    assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.validation_issues
+    assert list(plan.target_event.topics.values_list("code", flat=True)) == ["COMPUTING_TECHNOLOGY"]
+    assert plan.domain_flags == [
+        {
+            "code": "UNSUPPORTED_CLASSIFICATION_OMITTED",
+            "path": "candidate.topics.supported_codes",
+            "message": "Unsupported topics codes were left out of the new Event.",
+            "codes": ["CAREER_RECRUITMENT"],
+        }
+    ]
+
+
+def test_unsupported_classification_in_model_proposal_rejects_the_plan() -> None:
+    canonicalize_new_candidate(make_candidate(complete_payload(), identity="first"))
+    candidate = make_candidate(complete_payload(), identity="separate")
+    proposal = automatic_add_proposal(complete_payload())
+    proposal.add_event.formats = ["NOT_SUPPORTED"]
+
+    plan = canonicalize_candidate(
+        candidate.pk, expected_version=candidate.edit_version, decision=proposal
+    )
+
     assert plan.status == CanonicalizationPlanStatus.REJECTED
     assert any(
         issue["code"] == "UNSUPPORTED_CLASSIFICATION_CODE" for issue in plan.validation_issues
     )
-    assert Event.objects.count() == 0
+    assert Event.objects.count() == 1
 
 
 def test_stale_update_does_not_overwrite_a_changed_event() -> None:
