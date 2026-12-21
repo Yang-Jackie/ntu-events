@@ -1,9 +1,16 @@
 import json
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
+from events.models import PublicationStatus
+from ingestion.canonicalization.application.service import apply_canonicalization_plan
 from ingestion.canonicalization.plans.validation.references import validate_venue_ids
-from ingestion.canonicalization.workflow import canonicalize_candidate, update_canonicalization_plan
+from ingestion.canonicalization.workflow import (
+    canonicalize_candidate,
+    process_candidate,
+    update_canonicalization_plan,
+)
 from ingestion.contracts import (
     AttendanceMode,
     CanonicalOccurrenceChange,
@@ -11,6 +18,7 @@ from ingestion.contracts import (
     OccurrenceField,
 )
 from ingestion.models import CanonicalizationPlanStatus
+from ingestion.raw_storage import LocalRawContentStorage
 from venues.models import Venue
 
 from tests.backend.ingestion.canonicalization.canonicalization_test_support import (
@@ -24,42 +32,126 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.mark.parametrize(
-    ("raw", "suggested_code", "expected", "flagged"),
+    ("raw", "suggested_codes", "expected", "flag_code"),
     [
-        ("Outside LT2A & CCDS Foyer Lvl 1", "NS_LT1A", set(), True),
-        ("Outside LT2A & CCDS Foyer Lvl 1", "NS_LT2A", {"NS_LT2A"}, False),
-        ("Hall 11 Reading Room", None, set(), True),
-        ("Hall 11 Reading Room", "HALL11", {"HALL11"}, False),
-        ("RR", "HALL11", set(), True),
-        ("the Pavilion near TCT LT", "NS_TCT_LT", set(), True),
+        ("Hall Eleven reading lounge", ["HALL11"], ["HALL11"], "VENUE_LABEL_NOT_FOUND"),
+        ("Hall 11 Reading Room", [], [], "VENUE_ID_MISSING"),
+        (
+            "Hall 11 in the morning, LT2A after lunch, then the unnamed pavilion",
+            ["HALL11", "invalid", "NS_LT2A"],
+            ["HALL11", "NS_LT2A"],
+            "VENUE_ID_UNSUPPORTED",
+        ),
+        ("Hall 11 Reading Room", ["HALL11"], ["HALL11"], None),
     ],
 )
-def test_automatic_locations_correct_suggestions_without_changing_evidence(
-    raw, suggested_code, expected, flagged
+def test_automatic_add_keeps_eligible_venue_ids_and_raw_location(
+    raw, suggested_codes, expected, flag_code
 ):
     payload = complete_payload()
     payload.occurrences[0].attendance_mode = AttendanceMode.IN_PERSON
     payload.occurrences[0].meeting_url = None
     payload.occurrences[0].raw_location = raw
-    ids = [Venue.objects.get(code=suggested_code).pk] if suggested_code else []
+    ids = [
+        Venue.objects.get(code=code).pk if code != "invalid" else 999999 for code in suggested_codes
+    ]
     payload.occurrences[0].suggested_venue_ids = ids
     candidate = make_candidate(payload)
     original = candidate.extracted_payload
-    plan = canonicalize_candidate(candidate.pk, expected_version=candidate.edit_version)
+    plan = canonicalize_candidate(
+        candidate.pk, expected_version=candidate.edit_version, raw_document={"text": raw}
+    )
     assert plan.status == CanonicalizationPlanStatus.APPLIED
     occurrence = plan.target_event.occurrences.get()
-    assert set(occurrence.venues.values_list("code", flat=True)) == expected
+    assert list(occurrence.occurrencevenue_set.values_list("venue__code", flat=True)) == expected
     assert occurrence.raw_location_text == raw
     candidate.refresh_from_db()
     assert candidate.extracted_payload == candidate.effective_payload == original
     assert plan.generated_proposal["add_event"]["occurrences"][0]["venue_ids"] == ids
-    assert (
-        any(
-            flag["code"] in {"VENUE_ID_MISSING", "VENUE_ID_UNSUPPORTED"}
-            for flag in plan.grounding_flags
-        )
-        == flagged
+    assert [flag["code"] for flag in plan.grounding_flags] == ([flag_code] if flag_code else [])
+
+
+@pytest.mark.parametrize(
+    ("source_text", "expected_codes"),
+    [
+        ("Meet at Lecture Theatre 17 (North Spine).", ["VENUE_LABEL_NOT_FOUND"]),
+        ("Meet at Lecture Theatre 70.", ["VENUE_LABEL_NOT_FOUND"]),
+        ("Meet at Lecture Theatre 7.", []),
+        ("Meet at NS1-02-03.", []),
+    ],
+)
+def test_venue_grounding_checks_the_linked_venues_labels_independently_of_the_raw_location(
+    source_text, expected_codes
+):
+    lt7 = Venue.objects.get(code="NS_LT7")
+    payload = complete_payload()
+    occurrence = payload.occurrences[0]
+    occurrence.attendance_mode = AttendanceMode.IN_PERSON
+    occurrence.raw_location = "Lecture Theatre 17 (North Spine)"
+    occurrence.suggested_venue_ids = [lt7.pk]
+    occurrence.venue_source_excerpt = source_text
+    candidate = make_candidate(payload)
+
+    plan = canonicalize_candidate(
+        candidate.pk,
+        expected_version=candidate.edit_version,
+        raw_document={"text": source_text},
     )
+
+    assert plan.status == CanonicalizationPlanStatus.APPLIED
+    occurrence = plan.target_event.occurrences.get()
+    assert occurrence.venues.get() == lt7
+    assert occurrence.raw_location_text == "Lecture Theatre 17 (North Spine)"
+    assert [flag["code"] for flag in plan.grounding_flags] == expected_codes
+    if expected_codes:
+        assert plan.grounding_flags[0]["venue_ids"] == [lt7.pk]
+
+
+def test_no_match_worker_loads_saved_venue_quote_without_calling_model(tmp_path):
+    payload = complete_payload()
+    occurrence = payload.occurrences[0]
+    occurrence.attendance_mode = AttendanceMode.IN_PERSON
+    occurrence.raw_location = "Hall Eleven reading lounge"
+    occurrence.suggested_venue_ids = [Venue.objects.get(code="HALL11").pk]
+    occurrence.venue_source_excerpt = "We'll meet in Hall 11's reading lounge."
+    candidate = make_candidate(payload)
+    storage = LocalRawContentStorage(tmp_path)
+    saved = storage.save(
+        json.dumps({"text": occurrence.venue_source_excerpt}).encode(), suffix=".json"
+    )
+    document = candidate.extraction_run.raw_source_document
+    document.storage_key = saved.storage_key
+    document.save(update_fields=("storage_key",))
+    provider = Mock()
+
+    plan = process_candidate(candidate_id=candidate.pk, decision_provider=provider, storage=storage)
+
+    provider.decide.assert_not_called()
+    assert plan.status == CanonicalizationPlanStatus.APPLIED
+    assert plan.grounding_flags == []
+    assert plan.target_event.occurrences.get().venues.get().code == "HALL11"
+
+
+def test_automatic_add_drops_an_unreviewed_venue_and_keeps_raw_location():
+    hall = Venue.objects.get(code="HALL11")
+    hall.is_verified = False
+    hall.save(update_fields=("is_verified",))
+    payload = complete_payload()
+    occurrence = payload.occurrences[0]
+    occurrence.attendance_mode = AttendanceMode.IN_PERSON
+    occurrence.raw_location = "Hall 11"
+    occurrence.suggested_venue_ids = [hall.pk]
+    candidate = make_candidate(payload)
+
+    plan = canonicalize_candidate(
+        candidate.pk, expected_version=candidate.edit_version, raw_document={"text": "Hall 11"}
+    )
+
+    assert plan.status == CanonicalizationPlanStatus.APPLIED
+    occurrence = plan.target_event.occurrences.get()
+    assert occurrence.raw_location_text == "Hall 11"
+    assert not occurrence.venues.exists()
+    assert [flag["code"] for flag in plan.grounding_flags] == ["VENUE_ID_UNSUPPORTED"]
 
 
 def test_description_update_preserves_the_owners_existing_location():
@@ -136,11 +228,24 @@ def test_reviewed_source_inventory_preserves_each_location_without_guessing():
         ), case["location"]
 
 
-def test_location_update_keeps_new_text_and_discards_unsupported_model_choice():
+@pytest.mark.parametrize(
+    ("publication_status", "publish_before_application"),
+    [
+        (PublicationStatus.DRAFT, False),
+        (PublicationStatus.PUBLISHED, False),
+        (PublicationStatus.DRAFT, True),
+    ],
+)
+def test_location_update_uses_the_attribution_policy_for_the_events_publication_status(
+    publication_status,
+    publish_before_application,
+):
     hall = Venue.objects.get(code="HALL11")
     candidate = make_candidate(complete_payload())
     plan = canonicalize_candidate(candidate.pk, expected_version=candidate.edit_version)
     event = plan.target_event
+    event.publication_status = publication_status
+    event.save(update_fields=("publication_status",))
     occurrence = event.occurrences.get()
     occurrence.raw_location_text = "Hall 11"
     occurrence.attendance_mode = AttendanceMode.IN_PERSON
@@ -154,18 +259,44 @@ def test_location_update_keeps_new_text_and_discards_unsupported_model_choice():
             id=occurrence.pk,
             changed_fields=[OccurrenceField.RAW_LOCATION_TEXT, OccurrenceField.VENUE_IDS],
             value=empty_occurrence_value(
-                raw_location_text="Meet near Hall 11",
+                raw_location_text="Hall Eleven reading lounge",
                 venue_ids=[hall.pk],
+                venue_source_excerpt="A quote that the model got wrong.",
             ),
         )
     ]
 
     plan = canonicalize_candidate(
-        follow_up.pk, expected_version=follow_up.edit_version, decision=proposal
+        follow_up.pk,
+        expected_version=follow_up.edit_version,
+        decision=proposal,
+        raw_document={"text": "Head to the reading lounge at Hall Eleven."},
+        apply_ready=not publish_before_application,
     )
+
+    if publish_before_application:
+        assert plan.status == CanonicalizationPlanStatus.READY
+        event.publication_status = PublicationStatus.PUBLISHED
+        event.save(update_fields=("publication_status",))
+        result = apply_canonicalization_plan(plan.pk, expected_version=plan.plan_version)
+        assert result.status == CanonicalizationPlanStatus.STALE
+        occurrence.refresh_from_db()
+        assert occurrence.raw_location_text == "Hall 11"
+        return
 
     assert plan.status == CanonicalizationPlanStatus.APPLIED
     occurrence.refresh_from_db()
-    assert occurrence.raw_location_text == "Meet near Hall 11"
-    assert not occurrence.venues.exists()
-    assert any(flag["code"] == "VENUE_ID_UNSUPPORTED" for flag in plan.grounding_flags)
+    assert occurrence.raw_location_text == "Hall Eleven reading lounge"
+    assert list(occurrence.venues.all()) == (
+        [hall] if publication_status == PublicationStatus.DRAFT else []
+    )
+    expected_flags = (
+        ["VENUE_LABEL_NOT_FOUND", "SOURCE_EXCERPT_UNVERIFIED"]
+        if publication_status == PublicationStatus.DRAFT
+        else ["VENUE_ID_UNSUPPORTED"]
+    )
+    assert [
+        flag["code"]
+        for flag in plan.grounding_flags
+        if flag["path"].startswith("occurrence_changes.")
+    ] == expected_flags

@@ -223,9 +223,9 @@ and data-support issues to consider as the selected flows are implemented.
 ### Outcome and scope
 
 Create a trustworthy organizer registry and a controlled path for newly
-observed organizer wording. The
-[approved draft policy](TECHNICAL_SPECIFICATION.md#approved-direction-for-draft-venues-and-organizers)
-applies to venue and organizer attribution. An owner can inspect flags and
+observed organizer wording. The worker uses
+[model-led attribution](TECHNICAL_SPECIFICATION.md#model-led-attribution-for-drafts)
+for venue and organizer changes to drafts. An owner can inspect flags and
 edit Events in Django Admin.
 
 The organizer identity workflow and
@@ -236,11 +236,13 @@ the stable identity of each organizer.
 
 ### Remaining work
 
-- Align draft canonicalization with the approved policy for model-selected
-  venue and organizer IDs and explicit organizer corrections.
 - Audit organizer mentions and attribution outcomes across the representative
-  source set. Use real misattributions, unresolved names, and alias collisions
-  to refine the catalog and verify the exit conditions.
+  source set. Use real misattributions, unresolved names, and alias collisions to
+  refine the catalog and verify the exit conditions. Review venue wording flags
+  and building-level choices where the registry contains a precise room.
+- Decide whether to extend the draft policy to already-published Events. Keep
+  the existing evidence checks for duplicate matching until a replay supports
+  changing how model-selected IDs contribute to it.
 - Continue adding evidence-backed organizers as they appear in source material.
   Django Admin supports source inspection and direct Event corrections. A
   dedicated review workflow is outside the current scope.

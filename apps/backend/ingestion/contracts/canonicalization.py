@@ -17,7 +17,7 @@ from .common import (
 
 CANONICALIZATION_SCHEMA_VERSION = "canonicalization-plan-v3"
 # Model-facing constraints can evolve without changing the stored proposal version.
-CANONICALIZATION_OUTPUT_SCHEMA_VERSION = "canonicalization-output-v6"
+CANONICALIZATION_OUTPUT_SCHEMA_VERSION = "canonicalization-output-v7"
 
 
 class CanonicalOccurrenceStatus(StrEnum):
@@ -162,6 +162,7 @@ class CanonicalOccurrenceValue(StrictModel):
     meeting_url: str | None
     occurrence_status: CanonicalOccurrenceStatus | None
     venue_ids: list[int] | None
+    venue_source_excerpt: str | None = Field(default=None, max_length=1000)
 
 
 class CanonicalOccurrenceChange(StrictModel):

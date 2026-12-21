@@ -6,9 +6,9 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from django.db.models import Prefetch, Q
+from django.db.models import Prefetch
 
-from .models import Building, Venue, VenueAlias, VenueType
+from .models import Building, VenueAlias, VenueType, reviewed_venues
 
 
 def normalize_location(value: str) -> str:
@@ -19,6 +19,19 @@ def normalize_location(value: str) -> str:
     value = re.sub(r"\b(lt|tr|sr)\s*[-+]?\s*(\d+)", r"\1\2", value)
     value = re.sub(r"[^\w.@]", " ", value)
     return " ".join(value.split())
+
+
+def venue_labels(venue):
+    return [
+        label
+        for label in (
+            venue.name,
+            venue.code,
+            venue.room_code,
+            *(alias.alias for alias in venue.aliases.all() if alias.is_verified),
+        )
+        if label
+    ]
 
 
 @dataclass(frozen=True)
@@ -33,8 +46,7 @@ class VenueResolver:
     def __init__(self):
         self.venues = {
             venue.pk: venue
-            for venue in Venue.objects.filter(is_verified=True)
-            .filter(Q(building__isnull=True) | Q(building__is_active=True))
+            for venue in reviewed_venues()
             .select_related("building")
             .prefetch_related(
                 Prefetch("aliases", queryset=VenueAlias.objects.filter(is_verified=True))
@@ -49,15 +61,8 @@ class VenueResolver:
         for venue in self.venues.values():
             if venue.building and venue.code == venue.building.code:
                 self.fallbacks[venue.building_id] = venue.pk
-            names = [
-                venue.name,
-                venue.code,
-                venue.room_code,
-                *(a.alias for a in venue.aliases.all()),
-            ]
-            for name in names:
-                if name:
-                    self.names.setdefault(normalize_location(name), set()).add(venue.pk)
+            for name in venue_labels(venue):
+                self.names.setdefault(normalize_location(name), set()).add(venue.pk)
             if (
                 venue.building
                 and venue.code != venue.building.code

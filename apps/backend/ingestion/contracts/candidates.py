@@ -30,6 +30,7 @@ class CandidateOccurrence(StrictModel):
     attendance_mode: AttendanceMode = AttendanceMode.UNKNOWN
     raw_location: str | None = None
     suggested_venue_ids: list[int] = Field(default_factory=list)
+    venue_source_excerpt: str | None = Field(default=None, max_length=1000)
     meeting_url: str | None = None
     status: OccurrenceStatus = OccurrenceStatus.SCHEDULED
 

@@ -17,7 +17,7 @@ and school-specific club listings. It includes all 23 hall councils. The full
 CCA directory is on the [student intranet](https://www.ntu.edu.sg/hey/search-stories/detail/7-burning-questions-from-freshmen-answered),
 so public club coverage is partial. Annual fair listings establish group
 identity. Each event still needs its own organizer evidence. The
-[approved draft policy](../TECHNICAL_SPECIFICATION.md#approved-direction-for-draft-venues-and-organizers)
+[draft attribution policy](../TECHNICAL_SPECIFICATION.md#model-led-attribution-for-drafts)
 explains how the model uses that evidence to attribute an event or interpret a
 correction.
 

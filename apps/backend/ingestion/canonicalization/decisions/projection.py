@@ -56,6 +56,7 @@ def automatic_add_proposal(payload: EventCandidatePayload) -> CanonicalizationPr
                 meeting_url=(item.meeting_url if is_valid_http_url(item.meeting_url) else None),
                 occurrence_status=item.status,
                 venue_ids=item.suggested_venue_ids,
+                venue_source_excerpt=item.venue_source_excerpt,
             )
         )
         projected_occurrence_refs.add(item.local_ref)

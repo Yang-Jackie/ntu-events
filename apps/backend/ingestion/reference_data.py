@@ -4,10 +4,10 @@ import hashlib
 import json
 from typing import Any
 
-from django.db.models import Prefetch, Q
+from django.db.models import Prefetch
 from events.models import EventAudience, EventFormat, EventPurpose, EventTopic
 from organizers.models import Organizer
-from venues.models import Venue, VenueAlias
+from venues.models import VenueAlias, reviewed_venues
 
 
 def build_candidate_reference_data() -> dict[str, Any]:
@@ -59,8 +59,7 @@ def _classification_values(model) -> list[dict[str, Any]]:
 def _venue_values() -> list[dict[str, Any]]:
     verified_aliases = VenueAlias.objects.filter(is_verified=True).order_by("normalized_alias")
     venues = (
-        Venue.objects.filter(is_verified=True)
-        .filter(Q(building__isnull=True) | Q(building__is_active=True))
+        reviewed_venues()
         .select_related("building")
         .prefetch_related(Prefetch("aliases", queryset=verified_aliases))
         .order_by("pk")

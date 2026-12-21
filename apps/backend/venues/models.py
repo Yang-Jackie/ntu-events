@@ -141,6 +141,12 @@ class Venue(TimestampedModel):
         return self.name
 
 
+def reviewed_venues():
+    return Venue.objects.filter(is_verified=True).filter(
+        Q(building__isnull=True) | Q(building__is_active=True)
+    )
+
+
 class VenueAlias(models.Model):
     venue = models.ForeignKey(Venue, on_delete=models.PROTECT, related_name="aliases")
     alias = models.CharField(max_length=255)

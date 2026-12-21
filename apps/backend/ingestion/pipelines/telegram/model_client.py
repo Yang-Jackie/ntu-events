@@ -25,7 +25,7 @@ from ingestion.pipelines.telegram.contracts import (
 from ingestion.reference_data import candidate_reference_data_hash, canonical_json
 
 SCREENING_PROMPT_VERSION = "telegram-screening-v3"
-EXTRACTION_PROMPT_VERSION = "telegram-extraction-v10"
+EXTRACTION_PROMPT_VERSION = "telegram-extraction-v11"
 
 SCREENING_PROMPT = """Classify every supplied public NTU Telegram message.
 Use EVENT when it clearly advertises or materially updates a time-bounded event that NTU students
@@ -66,6 +66,9 @@ a building from the source or channel alone, from vague wording such as "on camp
 place mentioned only as a landmark in wording such as "near", "beside", or "opposite". Never
 substitute a similarly named room in another building. When neither a precise venue nor an
 unambiguous parent-building fallback fits, leave suggested_venue_ids empty.
+Choose a venue by interpreting the source in context, including wording that differs from a
+catalog alias. For each occurrence with a physical location, quote a short, contiguous passage
+from the message in venue_source_excerpt. Use null if no such passage is available.
 
 For every apparent host or co-host, provide the name as written, stated role, a short exact
 source_excerpt, and optionally a suggested_organizer_id from reference_data. Keep the name and

@@ -302,19 +302,15 @@ projected. These omissions never mutate the candidate payload.
 The current worker preserves raw location text alongside any canonical venue
 link. The reviewed registry supplies the venue records.
 
-Extraction and reconciliation may suggest venue IDs. The backend checks each
-suggestion against reviewed names, codes, and verified aliases. Room labels use
-bounded spelling normalization and an explicit building context when a label is
-ambiguous. A building-level choice is supported when the building is explicit
-and the stated room has no reviewed match. Nearby landmarks, alternatives, and
-unannounced places do not support a venue link.
+Extraction and reconciliation use the source context and venue registry to
+select IDs. The prompts ask for the most specific known room and allow a
+building fallback when the source identifies the building and the room is
+absent from the registry. A nearby landmark alone cannot establish a venue.
 
-Only supported model-selected IDs contribute to Event matching or reach the
-effective automatic proposal. Missing or unsupported IDs leave the wording
-available and add a grounding flag without blocking an otherwise valid plan.
-The generated proposal retains the original suggestions. Application rejects
-any missing, unverified, or inactive venue reference still present in the
-effective plan.
+Duplicate matching and updates to Events outside DRAFT still check model
+suggestions against reviewed names, room codes, and aliases. That lookup uses
+bounded spelling normalization and explicit building context to disambiguate a
+room label. [Draft plans use the model's interpretation](#model-led-attribution-for-drafts).
 
 Location changes in UPDATE plans are checked. Unrelated updates preserve
 existing locations. Owner repairs to unapplied plans use explicit venue
@@ -331,24 +327,21 @@ registered source's organizer when the owner maintains the source association
 and the Telegram post is original. Forwarded invitations do not support that
 inference.
 
-The backend checks selected IDs against the source excerpt and registry. Only
-supported IDs contribute to duplicate matching or create organizer links.
-Automatic ADD and model-assisted plans preserve a source-backed raw name when
-no usable ID is available. The Event API displays the registry name for a
-linked organizer and the raw name for an unlinked organizer. Unlinked entries
-return a null ID and do not contribute to Event deduplication.
+Duplicate matching and updates to Events outside DRAFT still check the selected
+IDs against the registry names and aliases and the source excerpt. For these
+updates, an organizer removal or replacement passes the existing wording check
+when the excerpt occurs in the source, names the outgoing organizer, and lacks
+a short list of uncertainty words. The reconciliation prompt asks for an
+explicit correction.
 
-Organizer mismatches and unknown IDs use the plan's existing grounding flags.
-The owner can inspect the source and edit the Event in Django Admin. The
-reconciliation prompt requires an explicit source correction to remove or
-replace an organizer. The current checker confirms the excerpt appears in the
-source, names the outgoing organizer, and lacks a short list of uncertainty
-words. That check can accept a mention that does not express a correction.
+The Event API displays the registry name for a linked organizer and the raw
+name for an unlinked organizer. Unlinked entries return a null ID and do not
+contribute to Event deduplication.
 
-### Approved direction for draft venues and organizers
+### Model-led attribution for drafts
 
-This is the approved policy for owner-reviewed drafts. The current worker still
-uses the checks described above.
+Automatic ADD and model-assisted ADD create drafts. Automatic UPDATE uses this
+policy when the matched Event is DRAFT.
 
 - Extraction uses the source and registry to select venue and organizer IDs
   and preserve the source wording. ADD without a match uses those selections.
@@ -361,18 +354,27 @@ uses the checks described above.
   of a name or the addition of a co-host alone does not imply removal.
 - The backend checks that IDs refer to existing registry records and that a
   linked venue meets the existing eligibility rules. It drops invalid links,
-  retains available raw wording, and flags a missing link for review. Evidence
-  quotes that are missing or cannot be found in the source also raise grounding
-  flags. Those flags accompany an otherwise valid draft update. A quote check
-  confirms the wording exists. The model interprets what it means.
+  retains available raw wording, and flags missing or invalid links for review.
+  For a venue, the model can supply `venue_source_excerpt` on the occurrence.
+  When that field is empty, the raw location supplied in the proposal serves
+  as the quote. The field is optional in saved candidates and plans.
+- Missing quotes and quotes that cannot be found in the source raise grounding
+  flags. The backend checks for a contiguous excerpt after normalizing case and
+  whitespace. An otherwise valid draft plan can apply with flags. An organizer
+  row requires an existing ID or a raw name, so an invalid identity change
+  without either leaves the existing row in place for review.
+- Each eligible selected venue gets a review flag if its name, code, room code,
+  and verified aliases are all absent from the original source text. This
+  uses location spelling normalization and checks each venue independently.
+  An otherwise valid draft keeps the model-selected ID and raw location wording.
 - Plan shape, target and child ownership, and stale-write checks still govern
   application. Registry maintenance, manual corrections, publication, and
   verification remain owner-controlled. The generated proposal and source
   evidence stay available for review in Django Admin.
 
-How this policy should apply to already-published Events is open. The current
-[publication behavior](#publication) allows valid updates to change what local
-discovery shows for a previously published Event.
+Duplicate matching retains its existing wording checks. How to apply this
+policy to already-published Events remains open because valid updates can
+appear in discovery immediately. See [publication behavior](#publication).
 
 ### Canonicalization and duplicates
 

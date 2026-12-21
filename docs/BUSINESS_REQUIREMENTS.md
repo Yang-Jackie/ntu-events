@@ -191,7 +191,7 @@ wording in context. This includes deciding whether a source explicitly removes
 or replaces an organizer. A model can misread the evidence and leave a draft
 with the wrong venue or organizer. We accept that risk during draft processing
 because the owner can inspect the original source and correct the Event before
-publication. The [technical specification](TECHNICAL_SPECIFICATION.md#approved-direction-for-draft-venues-and-organizers)
+publication. The [technical specification](TECHNICAL_SPECIFICATION.md#model-led-attribution-for-drafts)
 defines the checks that remain with the backend.
 
 The technical specification describes implemented handling of new, changed,

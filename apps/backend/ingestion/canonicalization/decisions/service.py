@@ -110,6 +110,11 @@ def decide_candidate(
         match_snapshot = [match_record(match) for match in matches]
     log_event("canonicalization.matches", match_count=len(matches))
     if not matches:
+        if raw_document is None and any(
+            item.start_date and (item.raw_location or item.suggested_venue_ids)
+            for item in payload.occurrences
+        ):
+            raw_document = _load_raw_document(candidate, storage)
         log_event("canonicalization.model_bypassed", reason="no_matches")
         return DecisionResult(
             proposal=None, matches=matches, match_snapshot=match_snapshot, raw_document=raw_document
