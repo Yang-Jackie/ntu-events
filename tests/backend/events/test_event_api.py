@@ -79,6 +79,7 @@ def test_event_api_exposes_only_published_events() -> None:
 def test_event_detail_contains_discovery_data_and_public_source_links() -> None:
     event = make_event("complete-event", title="Complete event")
     event.description = "A complete event description."
+    event.notes = "Enter through the back door."
     event.audience_notes = "Open to NTU students."
     event.save()
     topic = EventTopic.objects.create(code="TECH", label="Technology")
@@ -165,6 +166,7 @@ def test_event_detail_contains_discovery_data_and_public_source_links() -> None:
     assert response.status_code == 200
     payload = response.json()
     assert payload["description"] == "A complete event description."
+    assert payload["notes"] == "Enter through the back door."
     assert payload["topics"] == [{"code": "TECH", "label": "Technology"}]
     assert payload["organizers"][0]["name"] == "NTU Computing Club"
     assert payload["registrations"][0]["url"] == "https://example.com/register"
@@ -213,6 +215,8 @@ def test_event_list_filters_matching_occurrences_and_preserves_online_only_defau
     OccurrenceVenue.objects.create(occurrence=early, venue=venue, is_primary=True)
     OccurrenceVenue.objects.create(occurrence=late, venue=venue, is_primary=True)
     online = make_event("online-event")
+    online.notes = "Flash-sale tickets are available."
+    online.save(update_fields=("notes",))
     add_occurrence(
         online,
         sequence=1,
@@ -227,6 +231,7 @@ def test_event_list_filters_matching_occurrences_and_preserves_online_only_defau
     by_building = client.get("/api/v1/events/", {"building": building.pk})
     by_topic = client.get("/api/v1/events/", {"topic": "CAMPUS"})
     by_organizer = client.get("/api/v1/events/", {"q": "Test Society"})
+    by_notes = client.get("/api/v1/events/", {"q": "flash-sale"})
     online_only = client.get("/api/v1/events/", {"attendance_mode": "ONLINE"})
 
     assert unfiltered.status_code == 200
@@ -239,6 +244,7 @@ def test_event_list_filters_matching_occurrences_and_preserves_online_only_defau
     assert [item["id"] for item in by_building.json()["results"]] == [located.pk]
     assert [item["id"] for item in by_topic.json()["results"]] == [located.pk]
     assert [item["id"] for item in by_organizer.json()["results"]] == [located.pk]
+    assert [item["id"] for item in by_notes.json()["results"]] == [online.pk]
     assert [item["id"] for item in online_only.json()["results"]] == [online.pk]
     assert spatial.json()["results"][0]["occurrences"][0]["venues"][0]["map_point"] == {
         "latitude": 1.345,

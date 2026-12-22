@@ -25,7 +25,7 @@ from ingestion.pipelines.telegram.contracts import (
 from ingestion.reference_data import candidate_reference_data_hash, canonical_json
 
 SCREENING_PROMPT_VERSION = "telegram-screening-v3"
-EXTRACTION_PROMPT_VERSION = "telegram-extraction-v12"
+EXTRACTION_PROMPT_VERSION = "telegram-extraction-v13"
 
 SCREENING_PROMPT = """Classify every supplied public NTU Telegram message.
 Use EVENT when it clearly advertises or materially updates a time-bounded event that NTU students
@@ -40,7 +40,9 @@ EXTRACTION_PROMPT = """Extract zero or more event candidates from every supplied
 An event is a time-bounded activity an NTU student can attend in person, online, or in a hybrid
 format. Write a concise, source-linked brief that helps readers decide whether to open the original
 announcement. Preserve practical facts such as schedule, location, access, eligibility, and
-registration. Use description for helpful context such as costs, prerequisites, or recurrence.
+registration. Use description for stable context such as costs, prerequisites, or recurrence,
+and notes only for current time-bound notices that help someone attend. A follow-up that only
+reports progress or a wrap-up needs neither.
 Never invent source facts. Use null, empty lists, UNKNOWN, and ambiguities when the source omits
 or obscures information.
 Internally in your reasoning, for explicitly non-Singapore source times,

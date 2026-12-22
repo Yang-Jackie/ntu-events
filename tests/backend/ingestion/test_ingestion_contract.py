@@ -227,8 +227,8 @@ def test_model_time_schema_change_preserves_stored_plan_version() -> None:
     )
 
     schema = type_to_text_format_param(CanonicalizationProposal)["schema"]
-    assert schema["properties"]["schema_version"]["const"] == "canonicalization-plan-v3"
-    assert CANONICALIZATION_SCHEMA_VERSION == "canonicalization-plan-v3"
+    assert schema["properties"]["schema_version"]["const"] == "canonicalization-plan-v4"
+    assert CANONICALIZATION_SCHEMA_VERSION == "canonicalization-plan-v4"
     assert CANONICALIZATION_OUTPUT_SCHEMA_VERSION != CANONICALIZATION_SCHEMA_VERSION
 
 

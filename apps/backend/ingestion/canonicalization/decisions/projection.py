@@ -115,6 +115,7 @@ def automatic_add_proposal(payload: EventCandidatePayload) -> CanonicalizationPr
         add_event=CanonicalEventCreate(
             title=(payload.title or "").strip(),
             description=payload.description,
+            notes=payload.notes,
             image_reference=(payload.image_url if is_valid_http_url(payload.image_url) else None),
             audience_notes=None,
             **{

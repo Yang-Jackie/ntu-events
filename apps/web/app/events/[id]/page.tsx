@@ -154,6 +154,12 @@ export default async function EventPage({ params, searchParams }: PageProps) {
 
             <section className="detail-facts">
               <h2>Event details</h2>
+              {event.notes ? (
+                <div>
+                  <span>Notes</span>
+                  <p>{event.notes}</p>
+                </div>
+              ) : null}
               {event.audience_notes ? (
                 <div>
                   <span>Audience</span>

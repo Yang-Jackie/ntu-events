@@ -101,6 +101,7 @@ def review(directory: Path, case_id: str):
                 in (
                     "title",
                     "description",
+                    "notes",
                     "occurrences",
                     "registrations",
                     "formats",

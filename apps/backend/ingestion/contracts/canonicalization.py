@@ -15,9 +15,9 @@ from .common import (
     TimePrecision,
 )
 
-CANONICALIZATION_SCHEMA_VERSION = "canonicalization-plan-v3"
+CANONICALIZATION_SCHEMA_VERSION = "canonicalization-plan-v4"
 # Model-facing constraints can evolve without changing the stored proposal version.
-CANONICALIZATION_OUTPUT_SCHEMA_VERSION = "canonicalization-output-v7"
+CANONICALIZATION_OUTPUT_SCHEMA_VERSION = "canonicalization-output-v8"
 
 
 class CanonicalOccurrenceStatus(StrEnum):
@@ -48,6 +48,7 @@ class FieldOperation(StrEnum):
 class EventField(StrEnum):
     TITLE = "TITLE"
     DESCRIPTION = "DESCRIPTION"
+    NOTES = "NOTES"
     IMAGE_REFERENCE = "IMAGE_REFERENCE"
     AUDIENCE_NOTES = "AUDIENCE_NOTES"
 
@@ -195,6 +196,7 @@ class CanonicalRegistrationChange(StrictModel):
 class CanonicalEventCreate(StrictModel):
     title: str = Field(min_length=1, max_length=500)
     description: str | None
+    notes: str | None
     image_reference: str | None
     audience_notes: str | None
     formats: list[str]
@@ -207,7 +209,7 @@ class CanonicalEventCreate(StrictModel):
 
 
 class CanonicalizationProposal(StrictModel):
-    schema_version: Literal["canonicalization-plan-v3"] = CANONICALIZATION_SCHEMA_VERSION
+    schema_version: Literal["canonicalization-plan-v4"] = CANONICALIZATION_SCHEMA_VERSION
     action: CanonicalizationAction
     target_event_id: int | None
     reasoning: str

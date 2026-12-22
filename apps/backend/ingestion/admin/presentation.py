@@ -11,6 +11,9 @@ def payload_summary(payload: object) -> str:
     description = payload.get("description")
     if description:
         lines.append(f"Description: {description}")
+    notes = payload.get("notes")
+    if notes:
+        lines.append(f"Notes: {notes}")
     occurrences = payload.get("occurrences")
     if isinstance(occurrences, list):
         for index, occurrence in enumerate(occurrences, start=1):

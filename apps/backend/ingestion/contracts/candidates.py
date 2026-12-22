@@ -15,7 +15,7 @@ from .common import (
     TimePrecision,
 )
 
-CANDIDATE_SCHEMA_VERSION = "event-candidate-v3"
+CANDIDATE_SCHEMA_VERSION = "event-candidate-v4"
 
 
 class CandidateOccurrence(StrictModel):
@@ -67,23 +67,38 @@ class CandidateControlledValues(StrictModel):
 
 
 class EventCandidatePayload(StrictModel):
-    schema_version: Literal["event-candidate-v3"] = CANDIDATE_SCHEMA_VERSION
+    schema_version: Literal["event-candidate-v4"] = CANDIDATE_SCHEMA_VERSION
     observation_type: ObservationType = ObservationType.UNKNOWN
     title: str | None = Field(default=None, max_length=500)
     description: str | None = Field(
         default=None,
         description=(
-            "Dense summary for a student deciding whether to attend. At most three sentences "
-            "and 60 words. Lead with what happens, then what attendees get: food, prizes, "
-            "certificates, swag, funding, fees, prerequisites, what to bring, capacity limits. "
-            "State recurrence in prose when the source gives a cadence rather than dates, for "
-            "example 'every Thursday during term', since occurrences holds only explicitly "
-            "dated sessions. Never restate the title, or dates, times, venues, and registration "
-            "deadlines already carried by other fields. Never mention what the source omits; "
-            "write nothing instead, and leave genuine uncertainty to ambiguities. Pack related "
-            "facts into one clause or a comma list rather than a sentence each, stay in active "
-            "voice, and cut filler such as 'will be provided' or 'participants can'. Write only "
-            "what the source supports; never invent, pad, or infer."
+            "Stable summary of what the event is and what attending offers, for a student "
+            "deciding whether to attend. At most three sentences and 60 words. Lead with what "
+            "happens, then what attendees get: food, prizes, certificates, swag, funding, fees, "
+            "prerequisites, what to bring, capacity limits. State recurrence in prose when the "
+            "source gives a cadence rather than dates, for example 'every Thursday during "
+            "term', since occurrences holds only explicitly dated sessions. Never restate the "
+            "title, or dates, times, venues, and registration deadlines already carried by "
+            "other fields. Leave time-bound notices to notes. Never mention what the source "
+            "omits; write nothing instead, and leave genuine uncertainty to ambiguities. Pack "
+            "related facts into one clause or a comma list rather than a sentence each, stay in "
+            "active voice, and cut filler such as 'will be provided' or 'participants can'. "
+            "Write only what the source supports; never invent, pad, or infer."
+        ),
+    )
+    notes: str | None = Field(
+        default=None,
+        description=(
+            "Current time-bound notices that help a student attend but may soon stop being "
+            "true: entry or day-of logistics, registration, ticket, or capacity status such "
+            "as closed, full, extended, or a flash sale, and one-off or time-limited offers "
+            "such as a giveaway tomorrow for those who missed the event. At most two sentences "
+            "and 40 words. State times absolutely using published_at; never write now, today, "
+            "tonight, or tomorrow. Null when the message only reports progress or a wrap-up, "
+            "such as started, ended, out of stock, a delivery arriving, or tickets sold so far, "
+            "or holds only banter or promotion. Never restate description or other fields; "
+            "write only what the source supports."
         ),
     )
     occurrences: list[CandidateOccurrence] = Field(default_factory=list)

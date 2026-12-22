@@ -49,6 +49,7 @@ def _restore_event(snapshot):
             "slug",
             "title",
             "description",
+            "notes",
             "image_reference",
             "audience_notes",
             "publication_status",

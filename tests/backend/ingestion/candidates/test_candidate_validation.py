@@ -167,6 +167,17 @@ def test_incomplete_noncontradictory_child_does_not_block_the_candidate() -> Non
     assert not any(issue["blocks_canonicalization"] for issue in result.issues)
 
 
+def test_time_bound_notes_count_as_useful_information_beyond_the_title() -> None:
+    candidate = EventCandidatePayload(
+        title="Gala",
+        notes="Registration has closed; confirmation emails have been sent.",
+    )
+
+    result = validate_candidate(candidate, REFERENCE_DATA)
+
+    assert "TITLE_ONLY" not in {issue["code"] for issue in result.issues}
+
+
 def _candidate(**overrides: object) -> EventCandidatePayload:
     values: dict[str, object] = {
         "title": "Test event",

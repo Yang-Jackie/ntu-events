@@ -201,6 +201,7 @@ class EventDetailSerializer(serializers.ModelSerializer):
             "slug",
             "title",
             "description",
+            "notes",
             "image_reference",
             "audience_notes",
             "publication_status",

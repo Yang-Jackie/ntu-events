@@ -127,6 +127,13 @@ online access, and the next useful action. Include audience, classifications,
 and other context when it helps. Keep missing or uncertain information explicit
 and distinguish the event schedule from registration deadlines.
 
+Keep the description about what the event is and what attending offers, as its
+announcements establish. Show current time-bound notices that help someone
+attend separately as notes, such as entry logistics, registration, ticket, or
+capacity status, and time-limited offers. Notes reflect the latest relevant
+notices rather than a history. Updates that only report progress or a wrap-up,
+such as an event starting, ending, or running out of items, change neither.
+
 Include useful, source-backed roles to explain who is involved. A host, partner,
 sponsor, or group coordinating team applications may help a reader understand
 the event. Use the role the source supports when describing that involvement.

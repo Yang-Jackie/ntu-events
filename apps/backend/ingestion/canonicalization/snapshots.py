@@ -51,6 +51,7 @@ def event_snapshot(event: Event) -> dict[str, Any]:
         "slug": event.slug,
         "title": event.title,
         "description": event.description,
+        "notes": event.notes,
         "image_reference": event.image_reference,
         "audience_notes": event.audience_notes,
         "publication_status": event.publication_status,

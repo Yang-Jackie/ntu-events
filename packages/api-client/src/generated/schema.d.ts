@@ -88,6 +88,7 @@ export interface components {
             slug: string;
             title: string;
             description?: string;
+            notes?: string;
             image_reference?: string;
             audience_notes?: string;
             publication_status?: components["schemas"]["PublicationStatusEnum"];

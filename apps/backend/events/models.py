@@ -102,6 +102,7 @@ class Event(TimestampedModel):
     title = models.CharField(max_length=500)
     normalized_title = models.CharField(max_length=500, db_index=True)
     description = models.TextField(blank=True)
+    notes = models.TextField(blank=True)
     publication_status = models.CharField(
         max_length=30,
         choices=PublicationStatus.choices,

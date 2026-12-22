@@ -72,7 +72,7 @@ class EventAdmin(admin.ModelAdmin):
         "purposes",
         "audiences",
     )
-    search_fields = ("title", "normalized_title", "description", "audience_notes")
+    search_fields = ("title", "normalized_title", "description", "notes", "audience_notes")
     prepopulated_fields = {"slug": ("title",)}
     filter_horizontal = ("formats", "topics", "purposes", "audiences")
     inlines = (

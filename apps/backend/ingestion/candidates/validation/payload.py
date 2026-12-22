@@ -160,6 +160,7 @@ def _has_information_beyond_title(candidate: EventCandidatePayload) -> bool:
     return any(
         (
             bool(candidate.description and candidate.description.strip()),
+            bool(candidate.notes and candidate.notes.strip()),
             bool(candidate.occurrences),
             bool(candidate.organizers),
             bool(candidate.registrations),

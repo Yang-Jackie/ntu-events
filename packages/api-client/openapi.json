@@ -293,6 +293,9 @@
                     "description": {
                         "type": "string"
                     },
+                    "notes": {
+                        "type": "string"
+                    },
                     "image_reference": {
                         "type": "string",
                         "maxLength": 1000

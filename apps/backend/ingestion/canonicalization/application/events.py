@@ -41,6 +41,7 @@ def apply_add(plan: CanonicalizationPlan, value: CanonicalEventCreate | None) ->
         title=value.title.strip(),
         normalized_title=normalize_match_text(value.title),
         description=value.description or "",
+        notes=value.notes or "",
         image_reference=value.image_reference or "",
         audience_notes=value.audience_notes or "",
         publication_status=PublicationStatus.DRAFT,
@@ -71,6 +72,7 @@ def apply_update(event: Event, proposal: CanonicalizationProposal) -> Event:
     field_map = {
         EventField.TITLE: "title",
         EventField.DESCRIPTION: "description",
+        EventField.NOTES: "notes",
         EventField.IMAGE_REFERENCE: "image_reference",
         EventField.AUDIENCE_NOTES: "audience_notes",
     }

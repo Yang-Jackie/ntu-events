@@ -259,6 +259,13 @@ each dynamic suffix into the prompt cache.
 Candidate schemas and extraction instructions are versioned so changed
 semantics can be reprocessed safely.
 
+The candidate keeps a stable description of what the event is and what
+attending offers separate from notes. Notes hold current time-bound notices that
+help someone attend: entry logistics, registration, ticket, or capacity status,
+and time-limited offers. They state times absolutely instead of relative words
+such as "tomorrow". A follow-up that only reports progress or a wrap-up fills
+neither field. Notes count as useful information beyond a title.
+
 Telegram link targets and their visible labels remain part of the raw source
 observation even when Telegram stores them outside the message text. They are
 untrusted evidence supplied to extraction, not URLs the ingestion workflow
@@ -450,6 +457,13 @@ of up to five possible Events. It must choose exactly one ADD, UPDATE, or
 LINK_ONLY action against at most one Event. Multiple matches are alternatives,
 never several mutation targets.
 
+The automatic ADD copies the candidate's description and notes. Reconciliation
+changes the description only when new evidence changes what the Event is or what
+attendees get, and then rewrites it whole instead of appending. It rewrites
+notes to the current state when a new notice arrives, without dates, and clears
+them when no notice remains relevant. A post that only reports progress or a
+wrap-up changes neither field and yields LINK_ONLY when nothing else changes.
+
 `CanonicalizationPlan` preserves the immutable generated proposal separately
 from its editable effective proposal. ADD carries a complete new Event graph.
 UPDATE uses sparse operations: existing owned objects reference their IDs, new
@@ -540,13 +554,15 @@ information and does not independently grant visibility.
 
 The list response contains compact Event metadata, classifications, organizers,
 and matching occurrences with schedule, attendance, raw location, venue,
-building, and resolved map-point data. Detail adds descriptive fields, meeting
-links, registrations, and public source links. It never exposes raw documents,
+building, and resolved map-point data. Detail adds descriptive fields, including
+the description and current notes, meeting links, registrations, and public
+source links. It never exposes raw documents,
 candidate payloads, model output, or internal workflow records. A venue's own
 point is returned when present; otherwise its building point is used.
 
 The list accepts `q`, `date_from`, `date_to`, `attendance_mode`, `format`,
 `topic`, `purpose`, `audience`, `building`, `bbox`, `ordering`, and `page`.
+`q` matches titles, descriptions, notes, audience notes, and organizer names.
 Date bounds use occurrence overlap semantics. Occurrence-level filters restrict
 the nested occurrences returned by the list, while detail always returns the
 complete Event. `bbox` uses WGS84 `west,south,east,north` bounds and, like the
@@ -632,7 +648,7 @@ time`, whose RFC 3339 timezone-bearing representation conflicts with local
 wall-clock generation. Runtime parsing still uses Python time values and the
 offset checks below; the narrower generation schema does not rewrite retained
 payloads. The model-facing canonicalization schema is versioned separately from
-the stored proposal's `canonicalization-plan-v3` marker so generation changes do
+the stored proposal's `canonicalization-plan-v4` marker so generation changes do
 not invalidate existing plans.
 
 The prompts instruct conversion of explicitly non-Singapore source

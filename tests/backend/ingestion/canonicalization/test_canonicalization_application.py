@@ -14,6 +14,7 @@ from ingestion.contracts import (
     CandidateControlledValues,
     CanonicalClassificationChange,
     CanonicalEventCreate,
+    CanonicalEventFieldChange,
     CanonicalizationAction,
     CanonicalizationProposal,
     CanonicalOccurrenceChange,
@@ -21,6 +22,8 @@ from ingestion.contracts import (
     CanonicalRegistrationValue,
     ClassificationKind,
     ClassificationOperation,
+    EventField,
+    FieldOperation,
     ObjectOperation,
     OccurrenceField,
     RegistrationScope,
@@ -119,6 +122,7 @@ def test_add_can_create_a_separate_event_even_when_matches_exist() -> None:
             title="Test event - separate edition",
             description="Initial event description.",
             image_reference=None,
+            notes=None,
             audience_notes=None,
             formats=[],
             topics=[],
@@ -319,6 +323,40 @@ def test_reconciliation_add_keeps_dated_sessions_and_flags_undated_ones() -> Non
         "add_event.occurrences.1",
         "add_event.registrations.0",
     ]
+
+
+def test_automatic_add_keeps_description_and_notes_separate() -> None:
+    payload = complete_payload()
+    payload.notes = "Doors open at 18:30; enter through the back door."
+
+    review = canonicalize_new_candidate(make_candidate(payload))
+
+    event = review.canonicalization_plan.target_event
+    assert event.description == "Initial event description."
+    assert event.notes == "Doors open at 18:30; enter through the back door."
+
+
+def test_update_sets_and_then_clears_notes_without_touching_the_description() -> None:
+    first = canonicalize_new_candidate(make_candidate(complete_payload(), identity="first"))
+    event = first.canonicalization_plan.target_event
+    for identity, operation, value in (
+        ("notice", FieldOperation.SET, "Registration has closed."),
+        ("cleared", FieldOperation.CLEAR, None),
+    ):
+        candidate = make_candidate(complete_payload(), identity=identity)
+        proposal = update_description_proposal(event.pk, "unused")
+        proposal.event_changes = [
+            CanonicalEventFieldChange(field=EventField.NOTES, operation=operation, value=value)
+        ]
+
+        plan = canonicalize_candidate(
+            candidate.pk, expected_version=candidate.edit_version, decision=proposal
+        )
+
+        assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.validation_issues
+        event.refresh_from_db()
+        assert event.notes == (value or "")
+        assert event.description == "Initial event description."
 
 
 def test_nonexistent_proposed_venue_is_flagged_without_blocking_the_event() -> None:

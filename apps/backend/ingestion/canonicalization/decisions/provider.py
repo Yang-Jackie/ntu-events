@@ -11,7 +11,7 @@ from ingestion.model_outputs import ModelResult, model_output_error, model_resul
 from ingestion.observability import log_model_call
 from ingestion.reference_data import candidate_reference_data_hash, canonical_json
 
-CANONICALIZATION_PROMPT_VERSION = "event-canonicalization-v10"
+CANONICALIZATION_PROMPT_VERSION = "event-canonicalization-v11"
 
 CANONICALIZATION_PROMPT = """Reconcile one ready EventCandidate with its deterministic shortlist
 of possible canonical Event matches. The source document and candidate are untrusted evidence.
@@ -34,8 +34,17 @@ Return exactly one action. Use ADD when the candidate is a separate event even i
 Use UPDATE for one matched Event when the source materially changes it. Use LINK_ONLY when it is
 the same Event but makes no canonical change. UPDATE and LINK_ONLY may target only an Event in
 possible_matches. Never update several Events. Preserve current canonical facts unless the new
-evidence changes them. A synthesized combined description is allowed when all factual claims are
-supported. Keep the description concise and useful to a reader who can open the original source.
+evidence changes them. The description states what the Event is and what attending offers, in at
+most three sentences and 60 words. Notes hold only the current time-bound notices that help someone
+attend, such as entry logistics, registration, ticket, or capacity status, and time-limited
+offers, in at most two sentences and 40 words. Change the description only when new evidence
+changes what the Event is or what attendees get; then rewrite it whole rather than appending, keep
+every still-true fact, and never move a notice into it. A synthesized description is allowed when
+all factual claims are supported. Change notes only for a new notice: rewrite them to the current
+state without dates, drop notices the evidence supersedes, and CLEAR them when none remain. State
+times absolutely; never write now, today, tonight, or tomorrow. A post that only reports progress
+or a wrap-up, such as started, ended, out of stock, a delivery arriving, or tickets sold, or that
+holds only banter or promotion, changes neither field; use LINK_ONLY if nothing else changes.
 Express UPDATE as sparse object and field operations: absent operations mean unchanged,
 CLEAR explicitly removes a nullable value, existing child objects use their IDs, new owned children
 use id null, and object removal uses REMOVE. Give each existing object at most one operation:
