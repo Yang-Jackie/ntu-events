@@ -10,6 +10,8 @@ from ingestion.contracts import (
     CanonicalOrganizerValue,
     CanonicalRegistrationValue,
     EventCandidatePayload,
+    ObjectOperation,
+    OccurrenceField,
     RegistrationScope,
     TimePrecision,
 )
@@ -111,6 +113,63 @@ def automatic_add_proposal(payload: EventCandidatePayload) -> CanonicalizationPr
     )
 
 
+def _tidy_new_occurrence(item: CanonicalOccurrenceValue) -> None:
+    if item.is_all_day or item.time_precision == TimePrecision.DATE_ONLY:
+        item.start_time = None
+        item.end_time = None
+    if item.time_precision == TimePrecision.EXACT and item.start_time is None:
+        item.time_precision = TimePrecision.UNKNOWN
+    if item.start_time is None or item.end_date is None:
+        item.end_time = None
+    if not is_valid_http_url(item.meeting_url):
+        item.meeting_url = None
+
+
+def tidy_occurrence_changes(proposal: CanonicalizationProposal, target) -> list[dict[str, Any]]:
+    """Tidy sessions an UPDATE adds, and ignore times it gives to an all-day session.
+
+    Ignored times are flagged because the session may no longer be all-day.
+    """
+    all_day_ids = set(target.occurrences.filter(is_all_day=True).values_list("pk", flat=True))
+    flags = []
+    kept = []
+    for change in proposal.occurrence_changes:
+        value = change.value
+        fields = change.changed_fields
+        if change.operation == ObjectOperation.ADD and value is not None:
+            _tidy_new_occurrence(value)
+        elif (
+            change.operation == ObjectOperation.UPDATE
+            and value is not None
+            and change.id in all_day_ids
+            and (OccurrenceField.IS_ALL_DAY not in fields or value.is_all_day)
+        ):
+            times = {
+                name: getattr(value, name).isoformat()
+                for name in ("start_time", "end_time")
+                if OccurrenceField(name.upper()) in fields and getattr(value, name) is not None
+            }
+            if times:
+                ignored = {OccurrenceField.START_TIME, OccurrenceField.END_TIME}
+                if value.time_precision == TimePrecision.EXACT:
+                    ignored.add(OccurrenceField.TIME_PRECISION)
+                change.changed_fields = [field for field in fields if field not in ignored]
+                flags.append(
+                    {
+                        "code": "ALL_DAY_OCCURRENCE_TIMES_OMITTED",
+                        "path": "occurrence_changes",
+                        "message": "Times proposed for an all-day occurrence were left out.",
+                        "occurrence_id": change.id,
+                        **times,
+                    }
+                )
+                if not change.changed_fields:
+                    continue
+        kept.append(change)
+    proposal.occurrence_changes = kept
+    return flags
+
+
 def tidy_new_event(event: CanonicalEventCreate) -> list[dict[str, Any]]:
     """Leave out values a new Event cannot store, so one of them does not reject the plan.
 
@@ -120,15 +179,7 @@ def tidy_new_event(event: CanonicalEventCreate) -> list[dict[str, Any]]:
     if not is_valid_http_url(event.image_reference):
         event.image_reference = None
     for item in event.occurrences:
-        if item.is_all_day or item.time_precision == TimePrecision.DATE_ONLY:
-            item.start_time = None
-            item.end_time = None
-        if item.time_precision == TimePrecision.EXACT and item.start_time is None:
-            item.time_precision = TimePrecision.UNKNOWN
-        if item.start_time is None or item.end_date is None:
-            item.end_time = None
-        if not is_valid_http_url(item.meeting_url):
-            item.meeting_url = None
+        _tidy_new_occurrence(item)
     for item in event.registrations:
         if not is_valid_http_url(item.url):
             item.url = None

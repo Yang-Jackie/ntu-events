@@ -505,6 +505,12 @@ purpose code placed under topics, records an
 `UNSUPPORTED_CLASSIFICATION_OMITTED` domain flag listing them. The generated
 proposal keeps the original values.
 
+Occurrences added by an UPDATE follow the same occurrence rules. When an UPDATE
+gives times to an existing occurrence that is all-day and stays all-day, the
+backend ignores those times, applies the rest, and records an
+`ALL_DAY_OCCURRENCE_TIMES_OMITTED` domain flag with the ignored values. Other
+invalid changes to existing occurrences still reject the plan.
+
 The backend then fills in omitted sequence numbers on newly added occurrences.
 For a new Event it assigns free numbers starting at 1 in proposal order. When
 adding occurrences to an existing Event it starts after the highest reserved

@@ -17,7 +17,10 @@ from ingestion.canonicalization.decisions.organizers import (
     check_proposal_organizers,
     organizer_review_flag,
 )
-from ingestion.canonicalization.decisions.projection import tidy_new_event
+from ingestion.canonicalization.decisions.projection import (
+    tidy_new_event,
+    tidy_occurrence_changes,
+)
 from ingestion.canonicalization.plans.sequences import (
     assign_missing_occurrence_sequences,
     omit_undated_occurrence_additions,
@@ -139,6 +142,8 @@ def create_plan(
             omission_flags = omit_undated_occurrence_additions(effective_decision)
             if effective_decision.add_event is not None:
                 omission_flags += tidy_new_event(effective_decision.add_event)
+            elif target is not None:
+                omission_flags += tidy_occurrence_changes(effective_decision, target)
             link_only_if_unchanged(effective_decision)
             assign_missing_occurrence_sequences(effective_decision, target)
             hard_issues = validate_proposal(

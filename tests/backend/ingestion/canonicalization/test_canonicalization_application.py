@@ -456,6 +456,113 @@ def test_new_event_leaves_out_values_it_cannot_store(model_written) -> None:
     assert generated["audiences"] == ["Hall XI residents"]
 
 
+def all_day_event():
+    payload = complete_payload()
+    payload.occurrences[0].is_all_day = True
+    first = canonicalize_new_candidate(make_candidate(payload, identity="first"))
+    return first.canonicalization_plan.target_event
+
+
+def times_change(occurrence_id: int, *extra_fields, **values) -> CanonicalOccurrenceChange:
+    return CanonicalOccurrenceChange(
+        operation=ObjectOperation.UPDATE,
+        id=occurrence_id,
+        changed_fields=[
+            OccurrenceField.START_TIME,
+            OccurrenceField.TIME_PRECISION,
+            *extra_fields,
+        ],
+        value=empty_occurrence_value(
+            start_time=time(9, 0), time_precision=TimePrecision.EXACT, **values
+        ),
+    )
+
+
+def test_update_ignores_times_for_an_all_day_session_and_applies_the_rest() -> None:
+    event = all_day_event()
+    occurrence = event.occurrences.get()
+    candidate = make_candidate(complete_payload(), identity="follow-up")
+    proposal = update_description_proposal(event.pk, "Polling has begun.")
+    added = automatic_add_proposal(complete_payload()).add_event.occurrences[0]
+    proposal.occurrence_changes = [
+        times_change(occurrence.pk, OccurrenceField.LABEL, label="Polling"),
+        CanonicalOccurrenceChange(
+            operation=ObjectOperation.ADD,
+            id=None,
+            changed_fields=[],
+            value=added.model_copy(
+                update={
+                    "client_ref": "second-day",
+                    "label": "Second day",
+                    "sequence": None,
+                    "start_time": time(9, 0),
+                    "is_all_day": True,
+                }
+            ),
+        ),
+    ]
+
+    plan = canonicalize_candidate(
+        candidate.pk, expected_version=candidate.edit_version, decision=proposal
+    )
+
+    assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.validation_issues
+    event.refresh_from_db()
+    occurrence.refresh_from_db()
+    assert event.description == "Polling has begun."
+    assert (occurrence.label, occurrence.is_all_day, occurrence.start_time) == (
+        "Polling",
+        True,
+        None,
+    )
+    second_day = event.occurrences.get(label="Second day")
+    assert (second_day.is_all_day, second_day.start_time) == (True, None)
+    assert plan.domain_flags == [
+        {
+            "code": "ALL_DAY_OCCURRENCE_TIMES_OMITTED",
+            "path": "occurrence_changes",
+            "message": "Times proposed for an all-day occurrence were left out.",
+            "occurrence_id": occurrence.pk,
+            "start_time": "09:00:00",
+        }
+    ]
+
+
+def test_update_with_only_all_day_times_becomes_a_flagged_link() -> None:
+    event = all_day_event()
+    candidate = make_candidate(complete_payload(), identity="follow-up")
+    proposal = update_description_proposal(event.pk, "unused")
+    proposal.event_changes = []
+    proposal.occurrence_changes = [times_change(event.occurrences.get().pk)]
+
+    plan = canonicalize_candidate(
+        candidate.pk, expected_version=candidate.edit_version, decision=proposal
+    )
+
+    assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.validation_issues
+    assert plan.action == CanonicalizationAction.LINK_ONLY
+    assert plan.domain_flags[0]["code"] == "ALL_DAY_OCCURRENCE_TIMES_OMITTED"
+
+
+def test_update_can_turn_an_all_day_session_into_a_timed_one() -> None:
+    event = all_day_event()
+    occurrence = event.occurrences.get()
+    candidate = make_candidate(complete_payload(), identity="follow-up")
+    proposal = update_description_proposal(event.pk, "The session now has a start time.")
+    proposal.occurrence_changes = [
+        times_change(occurrence.pk, OccurrenceField.IS_ALL_DAY, is_all_day=False)
+    ]
+
+    plan = canonicalize_candidate(
+        candidate.pk, expected_version=candidate.edit_version, decision=proposal
+    )
+
+    assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.validation_issues
+    occurrence.refresh_from_db()
+    assert (occurrence.is_all_day, occurrence.start_time) == (False, time(9, 0))
+    assert plan.domain_flags == []
+
+
 def test_unsupported_classification_in_an_update_rejects_the_plan() -> None:
     first = canonicalize_new_candidate(make_candidate(complete_payload(), identity="first"))
     event = first.canonicalization_plan.target_event
