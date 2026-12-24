@@ -41,30 +41,20 @@ def automatic_add_proposal(payload: EventCandidatePayload) -> CanonicalizationPr
     for item in payload.occurrences:
         if item.start_date is None:
             continue
-        start_time = item.start_time
-        end_time = item.end_time
-        time_precision = item.time_precision
-        if item.is_all_day or time_precision == TimePrecision.DATE_ONLY:
-            start_time = None
-            end_time = None
-        if time_precision == TimePrecision.EXACT and start_time is None:
-            time_precision = TimePrecision.UNKNOWN
-        if start_time is None or item.end_date is None:
-            end_time = None
         occurrences.append(
             CanonicalOccurrenceValue(
                 client_ref=item.local_ref,
                 label=item.label,
                 sequence=len(occurrences) + 1,
                 start_date=item.start_date,
-                start_time=start_time,
+                start_time=item.start_time,
                 end_date=item.end_date,
-                end_time=end_time,
-                time_precision=time_precision,
+                end_time=item.end_time,
+                time_precision=item.time_precision,
                 is_all_day=item.is_all_day,
                 attendance_mode=item.attendance_mode,
                 raw_location_text=item.raw_location,
-                meeting_url=(item.meeting_url if is_valid_http_url(item.meeting_url) else None),
+                meeting_url=item.meeting_url,
                 occurrence_status=item.status,
                 venue_ids=item.suggested_venue_ids,
                 venue_source_excerpt=item.venue_source_excerpt,
@@ -79,19 +69,6 @@ def automatic_add_proposal(payload: EventCandidatePayload) -> CanonicalizationPr
             and item.occurrence_ref not in projected_occurrence_refs
         ):
             continue
-        url = item.url if is_valid_http_url(item.url) else None
-        opens_time = item.opens_time if item.opens_date is not None else None
-        closes_time = item.closes_time if item.closes_date is not None else None
-        if not any(
-            (
-                bool(item.name and item.name.strip()),
-                bool(url),
-                bool(item.instructions and item.instructions.strip()),
-                item.opens_date is not None,
-                item.closes_date is not None,
-            )
-        ):
-            continue
         registrations.append(
             CanonicalRegistrationValue(
                 name=item.name,
@@ -100,11 +77,11 @@ def automatic_add_proposal(payload: EventCandidatePayload) -> CanonicalizationPr
                 occurrence_client_ref=(
                     item.occurrence_ref if item.scope == RegistrationScope.OCCURRENCE else None
                 ),
-                url=url,
+                url=item.url,
                 opens_date=item.opens_date,
-                opens_time=opens_time,
+                opens_time=item.opens_time,
                 closes_date=item.closes_date,
-                closes_time=closes_time,
+                closes_time=item.closes_time,
                 instructions=item.instructions,
             )
         )
@@ -116,11 +93,11 @@ def automatic_add_proposal(payload: EventCandidatePayload) -> CanonicalizationPr
             title=(payload.title or "").strip(),
             description=payload.description,
             notes=payload.notes,
-            image_reference=(payload.image_url if is_valid_http_url(payload.image_url) else None),
+            image_reference=payload.image_url,
             audience_notes=None,
             **{
-                facet: _active_codes(model, getattr(payload, facet).supported_codes)
-                for facet, model in CLASSIFICATION_FACETS.items()
+                facet: list(getattr(payload, facet).supported_codes)
+                for facet in CLASSIFICATION_FACETS
             },
             organizers=organizers,
             occurrences=occurrences,
@@ -134,28 +111,55 @@ def automatic_add_proposal(payload: EventCandidatePayload) -> CanonicalizationPr
     )
 
 
-def omitted_classification_flags(
-    payload: EventCandidatePayload, proposal: CanonicalizationProposal
-) -> list[dict[str, Any]]:
-    """Flag candidate codes that the automatic ADD left out as unsupported."""
+def tidy_new_event(event: CanonicalEventCreate) -> list[dict[str, Any]]:
+    """Leave out values a new Event cannot store, so one of them does not reject the plan.
+
+    Extraction and the reconciliation model can both supply such values. Omitted
+    classification codes are flagged because they may need a catalog change.
+    """
+    if not is_valid_http_url(event.image_reference):
+        event.image_reference = None
+    for item in event.occurrences:
+        if item.is_all_day or item.time_precision == TimePrecision.DATE_ONLY:
+            item.start_time = None
+            item.end_time = None
+        if item.time_precision == TimePrecision.EXACT and item.start_time is None:
+            item.time_precision = TimePrecision.UNKNOWN
+        if item.start_time is None or item.end_date is None:
+            item.end_time = None
+        if not is_valid_http_url(item.meeting_url):
+            item.meeting_url = None
+    for item in event.registrations:
+        if not is_valid_http_url(item.url):
+            item.url = None
+        if item.opens_date is None:
+            item.opens_time = None
+        if item.closes_date is None:
+            item.closes_time = None
+    event.registrations = [
+        item
+        for item in event.registrations
+        if (item.name or "").strip()
+        or item.url
+        or (item.instructions or "").strip()
+        or item.opens_date
+        or item.closes_date
+    ]
+
     flags = []
-    for facet in CLASSIFICATION_FACETS:
-        kept = set(getattr(proposal.add_event, facet))
-        omitted = sorted(set(getattr(payload, facet).supported_codes) - kept)
-        if omitted:
+    for facet, model in CLASSIFICATION_FACETS.items():
+        codes = getattr(event, facet)
+        active = set(
+            model.objects.filter(is_active=True, code__in=codes).values_list("code", flat=True)
+        )
+        if omitted := sorted(set(codes) - active):
+            setattr(event, facet, [code for code in codes if code in active])
             flags.append(
                 {
                     "code": "UNSUPPORTED_CLASSIFICATION_OMITTED",
-                    "path": f"candidate.{facet}.supported_codes",
+                    "path": f"add_event.{facet}",
                     "message": f"Unsupported {facet} codes were left out of the new Event.",
                     "codes": omitted,
                 }
             )
     return flags
-
-
-def _active_codes(model, codes: list[str]) -> list[str]:
-    active = set(
-        model.objects.filter(is_active=True, code__in=codes).values_list("code", flat=True)
-    )
-    return [code for code in codes if code in active]

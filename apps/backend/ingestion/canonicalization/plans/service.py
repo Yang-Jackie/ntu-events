@@ -17,6 +17,7 @@ from ingestion.canonicalization.decisions.organizers import (
     check_proposal_organizers,
     organizer_review_flag,
 )
+from ingestion.canonicalization.decisions.projection import tidy_new_event
 from ingestion.canonicalization.plans.sequences import (
     assign_missing_occurrence_sequences,
     omit_undated_occurrence_additions,
@@ -136,6 +137,8 @@ def create_plan(
         with logged_phase("canonicalization.proposal_validation"):
             effective_decision = parsed_decision.model_copy(deep=True)
             omission_flags = omit_undated_occurrence_additions(effective_decision)
+            if effective_decision.add_event is not None:
+                omission_flags += tidy_new_event(effective_decision.add_event)
             link_only_if_unchanged(effective_decision)
             assign_missing_occurrence_sequences(effective_decision, target)
             hard_issues = validate_proposal(

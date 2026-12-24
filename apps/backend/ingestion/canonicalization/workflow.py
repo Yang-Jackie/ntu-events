@@ -73,7 +73,7 @@ def canonicalize_candidate(
             frozen_match_snapshot=prepared.match_snapshot,
             model_invocation_id=prepared.model_invocation_id,
             target_snapshot_hashes=prepared.target_snapshot_hashes,
-            domain_flags=[*(domain_flags or []), *prepared.domain_flags],
+            domain_flags=domain_flags,
             grounding_flags=grounding_flags,
             raw_document=raw_document,
         )

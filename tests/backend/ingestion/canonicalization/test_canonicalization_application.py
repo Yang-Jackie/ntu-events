@@ -1,3 +1,5 @@
+from datetime import date, time
+
 import pytest
 from events.models import (
     Event,
@@ -388,18 +390,84 @@ def test_automatic_add_omits_unsupported_classification_codes_with_a_flag() -> N
     assert plan.domain_flags == [
         {
             "code": "UNSUPPORTED_CLASSIFICATION_OMITTED",
-            "path": "candidate.topics.supported_codes",
+            "path": "add_event.topics",
             "message": "Unsupported topics codes were left out of the new Event.",
             "codes": ["CAREER_RECRUITMENT"],
         }
     ]
 
 
-def test_unsupported_classification_in_model_proposal_rejects_the_plan() -> None:
-    canonicalize_new_candidate(make_candidate(complete_payload(), identity="first"))
-    candidate = make_candidate(complete_payload(), identity="separate")
-    proposal = automatic_add_proposal(complete_payload())
-    proposal.add_event.formats = ["NOT_SUPPORTED"]
+@pytest.mark.parametrize("model_written", [False, True], ids=["automatic", "model"])
+def test_new_event_leaves_out_values_it_cannot_store(model_written) -> None:
+    payload = complete_payload()
+    all_day, deadline = (
+        payload.occurrences[0].model_copy(update=update)
+        for update in (
+            # A polling day that was also given its opening hours.
+            {
+                "start_date": date(2026, 9, 8),
+                "start_time": time(0, 0),
+                "end_date": date(2026, 9, 8),
+                "end_time": time(23, 59),
+                "is_all_day": True,
+                "time_precision": TimePrecision.EXACT,
+                "meeting_url": "not a link",
+            },
+            # A nomination period that names only its closing time.
+            {
+                "local_ref": "nominations",
+                "start_date": date(2026, 8, 30),
+                "start_time": None,
+                "end_date": date(2026, 9, 2),
+                "end_time": time(23, 59),
+                "is_all_day": False,
+                "time_precision": TimePrecision.UNKNOWN,
+            },
+        )
+    )
+    payload.occurrences = [all_day, deadline]
+    payload.audiences = CandidateControlledValues(supported_codes=["Hall XI residents"])
+    if model_written:
+        canonicalize_new_candidate(make_candidate(complete_payload(), identity="first"))
+    candidate = make_candidate(payload, identity="separate")
+    proposal = automatic_add_proposal(payload)
+
+    plan = canonicalize_candidate(
+        candidate.pk,
+        expected_version=candidate.edit_version,
+        decision=proposal if model_written else None,
+    )
+
+    assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.validation_issues
+    assert CandidateMatch.objects.filter(event_candidate=candidate).exists() is model_written
+    polling, nominations = plan.target_event.occurrences.order_by("sequence")
+    assert (polling.is_all_day, polling.start_time, polling.end_time) == (True, None, None)
+    assert polling.start_date == polling.end_date == date(2026, 9, 8)
+    assert not polling.meeting_url
+    assert (nominations.start_date, nominations.end_date) == (date(2026, 8, 30), date(2026, 9, 2))
+    assert nominations.end_time is None
+    assert not plan.target_event.audiences.exists()
+    assert [(flag["path"], flag["codes"]) for flag in plan.domain_flags] == [
+        ("add_event.audiences", ["Hall XI residents"])
+    ]
+    # The model's original answer stays available for review.
+    generated = plan.generated_proposal["add_event"]
+    assert generated["occurrences"][0]["end_time"] == "23:59:00"
+    assert generated["audiences"] == ["Hall XI residents"]
+
+
+def test_unsupported_classification_in_an_update_rejects_the_plan() -> None:
+    first = canonicalize_new_candidate(make_candidate(complete_payload(), identity="first"))
+    event = first.canonicalization_plan.target_event
+    candidate = make_candidate(complete_payload(), identity="follow-up")
+    proposal = update_description_proposal(event.pk, "A new description.")
+    proposal.classification_changes = [
+        CanonicalClassificationChange(
+            kind=ClassificationKind.FORMAT,
+            operation=ClassificationOperation.ADD_CODES,
+            codes=["NOT_SUPPORTED"],
+        )
+    ]
 
     plan = canonicalize_candidate(
         candidate.pk, expected_version=candidate.edit_version, decision=proposal
@@ -409,7 +477,8 @@ def test_unsupported_classification_in_model_proposal_rejects_the_plan() -> None
     assert any(
         issue["code"] == "UNSUPPORTED_CLASSIFICATION_CODE" for issue in plan.validation_issues
     )
-    assert Event.objects.count() == 1
+    event.refresh_from_db()
+    assert event.description == "Initial event description."
 
 
 def test_stale_update_does_not_overwrite_a_changed_event() -> None:
