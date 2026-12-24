@@ -13,6 +13,7 @@ from pydantic import ValidationError
 
 from ingestion.canonicalization.decisions.context import (
     build_canonicalization_context,
+    load_raw_document,
     match_record,
 )
 from ingestion.canonicalization.decisions.matching import (
@@ -110,7 +111,7 @@ def decide_candidate(
     storage: RawContentStorage,
 ) -> DecisionResult:
     """Match and obtain a proposal without creating a plan or changing an Event."""
-    raw_document = _load_raw_document(candidate, storage) if payload.organizers else None
+    raw_document = load_raw_document(candidate, storage) if payload.organizers else None
     checked_ids = checked_candidate_ids(candidate, payload, raw_document)
     with logged_phase("canonicalization.matching"):
         matches = refresh_candidate_matches(candidate, payload, checked_ids=checked_ids)
@@ -121,7 +122,7 @@ def decide_candidate(
             item.start_date and (item.raw_location or item.suggested_venue_ids)
             for item in payload.occurrences
         ):
-            raw_document = _load_raw_document(candidate, storage)
+            raw_document = load_raw_document(candidate, storage)
         log_event("canonicalization.model_bypassed", reason="no_matches")
         return DecisionResult(
             proposal=None, matches=matches, match_snapshot=match_snapshot, raw_document=raw_document
@@ -129,12 +130,13 @@ def decide_candidate(
 
     with logged_phase("canonicalization.context"):
         if raw_document is None:
-            raw_document = _load_raw_document(candidate, storage)
+            raw_document = load_raw_document(candidate, storage)
         context = build_canonicalization_context(
             candidate,
             payload,
             raw_document=raw_document,
             match_snapshot=match_snapshot,
+            storage=storage,
             checked_organizer_ids=checked_ids[0],
             checked_venue_ids=checked_ids[1],
         )
@@ -212,17 +214,6 @@ def decide_candidate(
         error=error,
         raw_document=raw_document,
     )
-
-
-def _load_raw_document(
-    candidate: EventCandidate,
-    storage: RawContentStorage,
-) -> dict[str, Any]:
-    storage_key = candidate.extraction_run.raw_source_document.storage_key
-    payload = json.loads(storage.load(storage_key))
-    if not isinstance(payload, dict):
-        raise ValueError(f"Raw document {storage_key!r} must contain a JSON object")
-    return payload
 
 
 def _originating_job(candidate: EventCandidate) -> IngestionJob:

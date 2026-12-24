@@ -7,13 +7,14 @@ from typing import Any
 
 from django.conf import settings
 from django.db import connection
+from django.db.models.functions import Coalesce
 
 from ingestion.canonicalization.decisions.provider import (
     CanonicalizationDecisionProvider,
     OpenAICanonicalizationDecisionProvider,
 )
 from ingestion.canonicalization.workflow import process_candidate
-from ingestion.models import CandidateStatus, EventCandidate
+from ingestion.models import CandidateStatus, EventCandidate, JobStatus
 from ingestion.raw_storage import LocalRawContentStorage, RawContentStorage
 
 LOCK_NAMESPACE = 1_315_445_093
@@ -50,12 +51,26 @@ class CanonicalizationWorkerRuntime:
         *,
         on_started: Callable[[EventCandidate], None] | None = None,
     ) -> EventCandidate | None:
+        # Extraction batches finish out of order, so wait for the whole job and then
+        # follow publication order. An older post must not land on top of a newer one.
         candidate = (
             EventCandidate.objects.filter(
                 status=CandidateStatus.READY,
                 canonicalization_plan__isnull=True,
             )
-            .order_by("created_at", "pk")
+            .exclude(
+                extraction_run__model_invocation__job__status__in=(
+                    JobStatus.QUEUED,
+                    JobStatus.RUNNING,
+                )
+            )
+            .order_by(
+                Coalesce(
+                    "source_representation__published_at", "source_representation__first_seen_at"
+                ),
+                "source_representation_id",
+                "pk",
+            )
             .first()
         )
         if candidate is None:

@@ -402,14 +402,20 @@ source-specific ingestion job succeeds once retrieval, screening, extraction,
 and candidate persistence finish; canonicalization outcomes do not change that
 job status. A source-neutral worker serially selects every READY candidate that
 has no plan, reconstructs its raw evidence through the candidate's extraction
-provenance, and runs matching and canonicalization. PostgreSQL session advisory
+provenance, and runs matching and canonicalization. It takes candidates in
+source publication order, not extraction order, because extraction batches
+finish out of order. Candidates from a queued or running ingestion job wait
+until that job finishes, so a stopped ingestion worker can hold them back.
+PostgreSQL session advisory
 locking permits at most one canonicalization worker globally. An API timeout
 after SDK retries creates a review-required plan with the failed invocation and
 error recorded, moves the candidate to PROCESSED, and lets the queue continue.
 There is no application-level timeout retry or backoff. Other unexpected worker
 errors leave the candidate READY and terminate the process visibly. Model-output
 and structured-output validation failures are retried up to three total model
-attempts per candidate, with each attempt persisted separately. Exhausting that
+attempts per candidate, with each attempt persisted separately. This includes an
+answer whose object changes are incomplete, such as an UPDATE that names changed
+fields without their new values. Exhausting that
 bound creates a review-required plan and lets the serial queue continue.
 
 Each extracted candidate also records whether it is an event announcement,
@@ -456,6 +462,16 @@ candidate payload, raw source document, current catalog, and complete snapshots
 of up to five possible Events. It must choose exactly one ADD, UPDATE, or
 LINK_ONLY action against at most one Event. Multiple matches are alternatives,
 never several mutation targets.
+
+Each possible Event also carries its post history: every post already linked to
+it, from oldest to newest by publication time, with its text and links. The
+history marks where the new post falls and which entry, if any, is its earlier
+version. It keeps the first post and the most recent ones when more than 20 are
+linked. The history is evidence for judging which facts
+are current: the model starts from the current Event, applies only what the new
+post supports, and lets the later publication win a conflict. An older post may
+add missing details but not replace newer facts. Matching does not use the
+history.
 
 The automatic ADD copies the candidate's description and notes. Reconciliation
 changes the description only when new evidence changes what the Event is or what
