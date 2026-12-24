@@ -314,10 +314,10 @@ select IDs. The prompts ask for the most specific known room and allow a
 building fallback when the source identifies the building and the room is
 absent from the registry. A nearby landmark alone cannot establish a venue.
 
-Duplicate matching and updates to Events outside DRAFT still check model
-suggestions against reviewed names, room codes, and aliases. That lookup uses
-bounded spelling normalization and explicit building context to disambiguate a
-room label. [Draft plans use the model's interpretation](#model-led-attribution-for-drafts).
+Duplicate matching still checks model suggestions against reviewed names, room
+codes, and aliases. That lookup uses bounded spelling normalization and explicit
+building context to disambiguate a room label.
+[Plans use the model's interpretation](#model-led-attribution).
 
 Location changes in UPDATE plans are checked. Unrelated updates preserve
 existing locations. Owner repairs to unapplied plans use explicit venue
@@ -328,31 +328,31 @@ effect during future planning. Existing Events can be edited in Admin.
 ### Organizer resolution
 
 Extraction receives the organizer registry with reviewed names and aliases.
-Organizer records can describe hosts and other participants whose roles help
-readers understand the event. The model records the name as written, the stated
-role, a source excerpt, and an optional ID. For example, a club coordinating team
-applications can be recorded with that role. First-person wording in an original
+Organizers are groups and organizations: the host, and other participants whose
+roles help readers understand the event. The model records the name as written,
+the stated role, a source excerpt, and an optional ID. For example, a club
+coordinating team applications can be recorded with that role. The prompts ask
+the model to name notable speakers in the description instead of listing
+individuals. The backend also drops an organizer name that is an email address
+or @handle. The prompts reserve `is_primary` for the one group that runs the
+event, and leave it unset when no group clearly does. First-person wording in an original
 Telegram post can identify a participant when the owner has associated the
 source with that organizer. Forwarded invitations do not support that inference.
 For a forwarded post, the pipeline stores and sends the model the original
 channel's name, post link, and publication time when Telegram provides them. A
 forward from a person is marked as forwarded without naming them.
 
-Duplicate matching and updates to Events outside DRAFT still check the selected
-IDs against the registry names and aliases and the source excerpt. For these
-updates, an organizer removal or replacement passes the existing wording check
-when the excerpt occurs in the source, names the outgoing organizer, and lacks
-a short list of uncertainty words. The reconciliation prompt asks for an
-explicit correction.
+Duplicate matching still checks the selected IDs against the registry names and
+aliases and the source excerpt.
 
 The Event API returns the registry name for a linked organizer and the raw
 name for an unlinked organizer. It includes the stated role where available.
 Unlinked entries have a null ID and contribute no organizer signal to matching.
 
-### Model-led attribution for drafts
+### Model-led attribution
 
-ADD plans create drafts. Automatic UPDATE uses this policy when the matched
-Event is DRAFT.
+ADD plans create drafts. Automatic UPDATE uses the same policy for every matched
+Event, whatever its publication status.
 
 - Extraction uses the source and registry to select venue and organizer IDs
   and preserve the source wording. Every ADD uses those selections. For an
@@ -371,21 +371,21 @@ Event is DRAFT.
   as the quote. The field is optional in saved candidates and plans.
 - Missing quotes and quotes that cannot be found in the source raise grounding
   flags. The backend checks for a contiguous excerpt after normalizing case and
-  whitespace. An otherwise valid draft plan can apply with flags. An organizer
+  whitespace. An otherwise valid plan can apply with flags. An organizer
   row requires an existing ID or a raw name, so an invalid identity change
   without either leaves the existing row in place for review.
 - Each eligible selected venue gets a review flag if its name, code, room code,
   and verified aliases are all absent from the original source text. This
   uses location spelling normalization and checks each venue independently.
-  An otherwise valid draft keeps the model-selected ID and raw location wording.
+  An otherwise valid plan keeps the model-selected ID and raw location wording.
 - Plan shape, target and child ownership, and stale-write checks still govern
   application. Registry maintenance, manual corrections, publication, and
   verification remain owner-controlled. The generated proposal and source
   evidence stay available for review in Django Admin.
 
-Duplicate matching retains its existing wording checks. How to apply this
-policy to already-published Events remains open because valid updates can
-appear in discovery immediately. See [publication behavior](#publication).
+Duplicate matching retains its existing wording checks. An update to a published
+Event can appear in discovery immediately, including a wrong link, so review its
+flags in Django Admin. See [publication behavior](#publication).
 
 ### Canonicalization and duplicates
 
@@ -599,7 +599,8 @@ point is returned when present; otherwise its building point is used.
 
 The list accepts `q`, `date_from`, `date_to`, `attendance_mode`, `format`,
 `topic`, `purpose`, `audience`, `building`, `bbox`, `ordering`, and `page`.
-`q` matches titles, descriptions, notes, audience notes, and organizer names.
+`q` matches titles, descriptions, notes, audience notes, and organizer names,
+including registry aliases and unlinked names.
 Date bounds use occurrence overlap semantics. Occurrence-level filters restrict
 the nested occurrences returned by the list, while detail always returns the
 complete Event. `bbox` uses WGS84 `west,south,east,north` bounds and, like the

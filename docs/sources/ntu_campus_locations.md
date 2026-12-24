@@ -120,7 +120,7 @@ with existing suggestions or assignments. Use those results, the public source
 URL, and linked record IDs to inspect the evidence and make corrections in
 Django Admin. The technical specification describes
 [deterministic venue checks](../TECHNICAL_SPECIFICATION.md#venue-resolution) and
-[model-led attribution for drafts](../TECHNICAL_SPECIFICATION.md#model-led-attribution-for-drafts).
+[model-led attribution](../TECHNICAL_SPECIFICATION.md#model-led-attribution).
 Unannounced places, off-campus places outside this registry, and ambiguous abbreviations may
 legitimately remain unresolved.
 

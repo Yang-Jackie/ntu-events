@@ -25,7 +25,7 @@ from ingestion.pipelines.telegram.contracts import (
 from ingestion.reference_data import candidate_reference_data_hash, canonical_json
 
 SCREENING_PROMPT_VERSION = "telegram-screening-v3"
-EXTRACTION_PROMPT_VERSION = "telegram-extraction-v13"
+EXTRACTION_PROMPT_VERSION = "telegram-extraction-v14"
 
 SCREENING_PROMPT = """Classify every supplied public NTU Telegram message.
 Use EVENT when it clearly advertises or materially updates a time-bounded event that NTU students
@@ -73,13 +73,16 @@ Choose a venue by interpreting the source in context, including wording that dif
 catalog alias. For each occurrence with a physical location, quote a short, contiguous passage
 from the message in venue_source_excerpt. Use null if no such passage is available.
 
-Use organizers for people or groups whose stated event role is useful to readers. This can include
-hosts, partners, sponsors, and team coordinators. Preserve the actual role, for example a club that
-coordinates team applications is a team coordinator. Give the name as written, stated role, a
-short exact source_excerpt, and optionally a suggested_organizer_id from reference_data. Keep the
-name and excerpt when the ID is unknown. Use the wording and source together. With a registered
-channel organizer, first-person language about running or coordinating the event from an original
-post can identify that group. Set name to null if the message gives no name. A forwarded
+Use organizers only for groups and organizations whose stated event role is useful to readers, such
+as hosts, partners, sponsors, and team coordinators. Never list an individual, email address, or
+@handle there; name notable speakers in the description instead. Set is_primary on at most one
+organizer: the group that runs the event, never a sponsor, partner, speaker, or exhibitor. Leave it
+false on all of them when it is unclear who runs the event. Preserve the actual role, for example a
+club that coordinates team applications is a team coordinator. Give the name as written, stated
+role, a short exact source_excerpt, and optionally a suggested_organizer_id from reference_data.
+Keep the name and excerpt when the ID is unknown. Use the wording and source together. With a
+registered channel organizer, first-person language about running or coordinating the event from an
+original post can identify that group. Set name to null if the message gives no name. A forwarded
 invitation or a channel name alone gives no evidence of participation.
 
 Classify each extracted candidate as EVENT_ANNOUNCEMENT when the message substantially

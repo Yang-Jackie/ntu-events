@@ -74,7 +74,9 @@ def event_list_queryset(filters: dict[str, Any]) -> QuerySet[Event]:
             | Q(description__icontains=search)
             | Q(notes__icontains=search)
             | Q(audience_notes__icontains=search)
+            | Q(eventorganizer__raw_name__icontains=search)
             | Q(eventorganizer__organizer__name__icontains=search)
+            | Q(eventorganizer__organizer__aliases__name__icontains=search)
         )
     for parameter, relation in (
         ("format", "formats"),

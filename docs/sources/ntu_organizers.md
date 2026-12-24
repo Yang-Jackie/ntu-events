@@ -19,7 +19,7 @@ the registered student groups. Club coverage is still partial: the seed leaves
 out most graduate clubs, sports teams, NIE clubs, and welfare projects on that
 page until a source mentions them. Annual fair listings establish group
 identity. Each Event needs its own evidence for the participant's role. The
-[draft attribution policy](../TECHNICAL_SPECIFICATION.md#model-led-attribution-for-drafts)
+[attribution policy](../TECHNICAL_SPECIFICATION.md#model-led-attribution)
 explains how the model uses that evidence to attribute an event or interpret a
 correction.
 

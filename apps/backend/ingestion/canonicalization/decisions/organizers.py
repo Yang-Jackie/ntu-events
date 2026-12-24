@@ -9,7 +9,8 @@ from ingestion.canonicalization.decisions.grounding import flag_source_excerpt
 from ingestion.canonicalization.normalization import normalize_match_text
 from ingestion.contracts import ObjectOperation, OrganizerField
 
-UNCERTAIN_WORDING = re.compile(r"\b(?:may|might|could|possibly|if)\b")
+# An email address or @handle, but not a group name such as "MLDA@EEE".
+CONTACT_DETAIL = re.compile(r"^@\w+|\(@\w+\)|[^\s@]+@[^\s@]+\.[^\s@]+")
 
 
 class OrganizerEvidence:
@@ -51,37 +52,12 @@ class OrganizerEvidence:
             )
         )
 
-    def supports_removal(self, current, excerpt):
-        if not self.contains(excerpt):
-            return False
-        names = {
-            name
-            for name in self.names.get(current.organizer_id, ())
-            if self.ids_by_name[name] == {current.organizer_id}
-        }
-        if current.raw_name:
-            raw_name = normalize_match_text(current.raw_name)
-            raw_name_ids = self.ids_by_name.get(raw_name, set())
-            if not raw_name_ids or raw_name_ids == {current.organizer_id}:
-                names.add(raw_name)
-        wording = normalize_match_text(excerpt)
-        return not UNCERTAIN_WORDING.search(wording) and any(
-            self.mentions_name(wording, name) for name in names if name
-        )
-
-    def supports_raw_name(self, name):
-        if not name:
-            return False
-        if "text" not in self.document:
-            return True
-        return self.mentions_name(self.text, normalize_match_text(name))
-
 
 def organizer_review_flag(path, name, organizer_id, excerpt):
     return {
         "code": "ORGANIZER_ID_MISSING" if organizer_id is None else "ORGANIZER_ID_UNSUPPORTED",
         "path": path,
-        "message": "The organizer mention has no supported registry ID.",
+        "message": "The organizer mention has no usable registry ID.",
         "raw_name": name,
         "source_excerpt": excerpt,
         "suggested_organizer_id": organizer_id,
@@ -108,8 +84,11 @@ def _checked_add_organizers(values, check):
     return organizers
 
 
-def check_draft_organizers(proposal, candidate_organizers, *, source_text: str):
-    """Check references and quotes while retaining the model's interpretations."""
+def check_proposal_organizers(proposal, candidate_organizers, *, source_text: str):
+    """Check references and quotes while retaining the model's interpretations.
+
+    Contact details are personal data, so they are never stored as an organizer's name.
+    """
     flags = []
     proposed_values = (
         proposal.add_event.organizers
@@ -130,13 +109,15 @@ def check_draft_organizers(proposal, candidate_organizers, *, source_text: str):
         flag_quote(path, excerpt)
         if organizer_id in existing_ids:
             return organizer_id
-        flag = organizer_review_flag(path, name, organizer_id, excerpt)
-        flag["message"] = "The organizer mention has no usable registry ID."
-        flags.append(flag)
+        flags.append(organizer_review_flag(path, name, organizer_id, excerpt))
         return None
 
     def check_add(value, path, excerpt=None):
         value.raw_name = (value.raw_name or "").strip()
+        if CONTACT_DETAIL.search(value.raw_name):
+            if value.organizer_id is None:
+                return False
+            value.raw_name = ""
         value.organizer_id = check_evidence(
             path, value.raw_name, value.organizer_id, value.source_excerpt or excerpt
         )
@@ -153,6 +134,8 @@ def check_draft_organizers(proposal, candidate_organizers, *, source_text: str):
         supplied_name = (value.raw_name or "").strip()
         chosen_id = value.organizer_id if changes_id else current.organizer_id
         changes_link = chosen_id != current.organizer_id
+        if (changes_name or changes_link) and CONTACT_DETAIL.search(supplied_name):
+            return False
         raw_name = supplied_name if changes_name or changes_link else current.raw_name
         if current.organizer_id is None:
             replacement = normalize_match_text(raw_name) != normalize_match_text(current.raw_name)
@@ -210,7 +193,9 @@ def check_draft_organizers(proposal, candidate_organizers, *, source_text: str):
     handled_names = {normalize_match_text(value.raw_name or "") for value in proposed_values}
     handled_ids = {value.organizer_id for value in proposed_values}
     for index, item in enumerate(candidate_organizers):
-        if item.name and normalize_match_text(item.name) in handled_names:
+        if item.name and (
+            CONTACT_DETAIL.search(item.name) or normalize_match_text(item.name) in handled_names
+        ):
             continue
         if not item.name and item.suggested_organizer_id in handled_ids:
             continue
@@ -220,86 +205,4 @@ def check_draft_organizers(proposal, candidate_organizers, *, source_text: str):
             item.suggested_organizer_id,
             item.source_excerpt,
         )
-    return flags
-
-
-def check_proposal_organizers(proposal, evidence):
-    flags = []
-
-    def check(value, path):
-        organizer_id = value.organizer_id
-        value.raw_name = (value.raw_name or "").strip()
-        if evidence.supports(organizer_id, value.raw_name, value.source_excerpt):
-            return True
-        flags.append(
-            organizer_review_flag(path, value.raw_name, organizer_id, value.source_excerpt)
-        )
-        value.organizer_id = None
-        return evidence.supports_raw_name(value.raw_name)
-
-    if proposal.add_event:
-        proposal.add_event.organizers = _checked_add_organizers(
-            proposal.add_event.organizers, check
-        )
-
-    if not proposal.organizer_changes:
-        return flags
-
-    existing = {
-        row.pk: row for row in EventOrganizer.objects.filter(event_id=proposal.target_event_id)
-    }
-    changes = []
-    for index, change in enumerate(proposal.organizer_changes):
-        path = f"organizer_changes.{index}"
-        if change.operation == ObjectOperation.ADD and change.value is not None:
-            if check(change.value, path):
-                changes.append(change)
-            continue
-
-        current = existing.get(change.id)
-        replacing = OrganizerField.ORGANIZER_ID in change.changed_fields or (
-            current is not None
-            and current.organizer_id is None
-            and OrganizerField.RAW_NAME in change.changed_fields
-        )
-        if current is None or not (replacing or change.operation == ObjectOperation.REMOVE):
-            changes.append(change)
-            continue
-        same_identity = (
-            replacing
-            and change.value is not None
-            and change.value.organizer_id is not None
-            and change.value.organizer_id == current.organizer_id
-        )
-        linking_same_mention = (
-            replacing
-            and current.organizer_id is None
-            and change.value is not None
-            and bool(change.value.raw_name)
-            and normalize_match_text(change.value.raw_name)
-            == normalize_match_text(current.raw_name)
-        )
-        if not (
-            same_identity
-            or linking_same_mention
-            or evidence.supports_removal(current, change.source_excerpt)
-        ):
-            flags.append(
-                {
-                    "code": "ORGANIZER_CHANGE_UNSUPPORTED",
-                    "path": path,
-                    "message": "The excerpt does not support removing or replacing this organizer.",
-                    "source_excerpt": change.source_excerpt,
-                    "organizer_id": current.organizer_id,
-                }
-            )
-            continue
-        if change.operation == ObjectOperation.REMOVE or (
-            change.value is not None and check(change.value, path)
-        ):
-            if replacing and OrganizerField.RAW_NAME not in change.changed_fields:
-                change.changed_fields.append(OrganizerField.RAW_NAME)
-            changes.append(change)
-
-    proposal.organizer_changes = changes
     return flags

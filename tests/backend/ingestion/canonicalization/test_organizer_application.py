@@ -119,7 +119,7 @@ def test_add_keeps_model_attribution_to_the_registered_source_without_a_raw_name
         ),
     ],
 )
-def test_draft_reconciliation_applies_the_models_organizer_change_and_flags_grounding(
+def test_reconciliation_applies_the_models_organizer_change_and_flags_grounding(
     operation, source_text, excerpt, expected, expected_flags
 ):
     robotics = Organizer.objects.create(name="Robotics Club", normalized_name="robotics club")
@@ -171,10 +171,68 @@ def test_draft_reconciliation_applies_the_models_organizer_change_and_flags_grou
     assert event.description == "Updated announcement."
 
 
+def test_contact_details_are_never_stored_as_organizers():
+    mlda = Organizer.objects.get(catalog_code="machine-learning-and-data-analytics-laboratory")
+    text = "MLDA@EEE and Makers Circle: contact @team_captain or captain@example.edu to join."
+    payload = complete_payload()
+    payload.organizers = [
+        CandidateOrganizer(name=name, suggested_organizer_id=organizer_id, source_excerpt=text)
+        for name, organizer_id in (
+            ("MLDA@EEE", mlda.pk),
+            ("Makers Circle", None),
+            ("@team_captain", None),
+            ("Captain (@team_captain)", None),
+            ("captain@example.edu", None),
+        )
+    ]
+    first = make_candidate(payload)
+    plan = canonicalize_candidate(
+        first.pk, expected_version=first.edit_version, raw_document={"text": text}
+    )
+    event = plan.target_event
+    expected = [("MLDA@EEE", mlda.pk), ("Makers Circle", None)]
+
+    assert plan.status == CanonicalizationPlanStatus.APPLIED
+    assert list(event.eventorganizer_set.values_list("raw_name", "organizer_id")) == expected
+    assert [flag["raw_name"] for flag in plan.grounding_flags] == ["Makers Circle"]
+
+    follow_up = make_candidate(payload, identity="follow-up")
+    proposal = update_description_proposal(event.pk, "Updated announcement.")
+    contact = CanonicalOrganizerValue(
+        organizer_id=None,
+        raw_name="@team_captain",
+        source_excerpt=text,
+        role="Captain",
+        is_primary=False,
+        position=2,
+    )
+    proposal.organizer_changes = [
+        CanonicalOrganizerChange(
+            operation=ObjectOperation.ADD, id=None, changed_fields=[], value=contact
+        ),
+        CanonicalOrganizerChange(
+            operation=ObjectOperation.UPDATE,
+            id=event.eventorganizer_set.get(raw_name="Makers Circle").pk,
+            changed_fields=[OrganizerField.RAW_NAME],
+            value=contact.model_copy(),
+        ),
+    ]
+    updated = canonicalize_candidate(
+        follow_up.pk,
+        expected_version=follow_up.edit_version,
+        decision=proposal,
+        raw_document={"text": text},
+    )
+
+    assert updated.status == CanonicalizationPlanStatus.APPLIED
+    assert list(event.eventorganizer_set.values_list("raw_name", "organizer_id")) == expected
+    assert not any("captain" in (flag.get("raw_name") or "") for flag in updated.grounding_flags)
+
+
 @pytest.mark.parametrize(
     "publication_status", [PublicationStatus.DRAFT, PublicationStatus.PUBLISHED]
 )
-def test_reconciliation_links_existing_raw_name_to_the_models_registry_id_on_drafts(
+def test_reconciliation_links_existing_raw_name_to_the_models_registry_id(
     publication_status,
 ):
     mlda = Organizer.objects.get(catalog_code="machine-learning-and-data-analytics-laboratory")
@@ -217,16 +275,12 @@ def test_reconciliation_links_existing_raw_name_to_the_models_registry_id_on_dra
         for flag in plan.grounding_flags
         if flag["path"].startswith("organizer_changes.")
     ]
-    if publication_status == PublicationStatus.DRAFT:
-        assert outgoing.organizer_id == mlda.pk
-        assert flags == []
-    else:
-        assert outgoing.organizer_id is None
-        assert flags == ["ORGANIZER_ID_UNSUPPORTED"]
+    assert outgoing.organizer_id == mlda.pk
+    assert flags == []
 
 
 @pytest.mark.parametrize("change_link", [False, True])
-def test_draft_organizer_update_preserves_an_existing_id_when_no_replacement_can_be_saved(
+def test_organizer_update_preserves_an_existing_id_when_no_replacement_can_be_saved(
     change_link,
 ):
     organizer = Organizer.objects.create(name="Robotics Club", normalized_name="robotics club")

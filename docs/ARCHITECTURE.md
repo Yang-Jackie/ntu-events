@@ -242,14 +242,13 @@ Each source may split its adapter, documents, model client, screening,
 extraction, and orchestration as its implemented complexity requires without
 moving shared candidate or canonicalization policy into the source package.
 
-The venue domain owns `venues/resolution.py`. Matching and automatic updates to
-Events outside DRAFT use the deterministic lookup. The read-only location
-inventory lives in
+The venue domain owns `venues/resolution.py`. Duplicate matching uses its
+deterministic lookup. The read-only location inventory lives in
 `ingestion/candidates/location_review.py`, with a thin management command.
 The web groups coincident reviewed points for display without changing registry
 identities or coordinates.
 
-The [draft attribution policy](TECHNICAL_SPECIFICATION.md#model-led-attribution-for-drafts)
+The [attribution policy](TECHNICAL_SPECIFICATION.md#model-led-attribution)
 assigns venue and organizer interpretation to extraction and reconciliation.
 The shared backend workflow owns reference checks, evidence flags, and plan
 application. The venue and organizer domains own their registries.

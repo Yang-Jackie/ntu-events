@@ -236,7 +236,7 @@ def test_reviewed_source_inventory_preserves_each_location_without_guessing():
         (PublicationStatus.DRAFT, True),
     ],
 )
-def test_location_update_uses_the_attribution_policy_for_the_events_publication_status(
+def test_location_update_keeps_the_models_venue_whether_or_not_the_event_is_published(
     publication_status,
     publish_before_application,
 ):
@@ -287,16 +287,9 @@ def test_location_update_uses_the_attribution_policy_for_the_events_publication_
     assert plan.status == CanonicalizationPlanStatus.APPLIED
     occurrence.refresh_from_db()
     assert occurrence.raw_location_text == "Hall Eleven reading lounge"
-    assert list(occurrence.venues.all()) == (
-        [hall] if publication_status == PublicationStatus.DRAFT else []
-    )
-    expected_flags = (
-        ["VENUE_LABEL_NOT_FOUND", "SOURCE_EXCERPT_UNVERIFIED"]
-        if publication_status == PublicationStatus.DRAFT
-        else ["VENUE_ID_UNSUPPORTED"]
-    )
+    assert list(occurrence.venues.all()) == [hall]
     assert [
         flag["code"]
         for flag in plan.grounding_flags
         if flag["path"].startswith("occurrence_changes.")
-    ] == expected_flags
+    ] == ["VENUE_LABEL_NOT_FOUND", "SOURCE_EXCERPT_UNVERIFIED"]

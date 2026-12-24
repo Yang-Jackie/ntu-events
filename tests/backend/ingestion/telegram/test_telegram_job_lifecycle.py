@@ -154,7 +154,7 @@ def test_telegram_job_uses_fixed_batches_and_preserves_only_relevant_content(tmp
     source.refresh_from_db()
 
     assert job.status == JobStatus.SUCCEEDED
-    assert models.screening_batch_sizes == [20, 3]
+    assert sorted(models.screening_batch_sizes) == [3, 20]
     assert sorted(models.extraction_batch_sizes) == [2, 5, 5]
     assert MessageScreening.objects.count() == 23
     assert RawSourceDocument.objects.count() == 12

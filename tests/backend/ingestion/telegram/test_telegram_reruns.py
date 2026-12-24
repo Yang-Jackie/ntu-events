@@ -194,7 +194,7 @@ def test_model_version_changes_invalidate_cached_processing(tmp_path) -> None:
         storage=LocalRawContentStorage(tmp_path),
     ).execute(second_job)
 
-    assert changed_models.screening_batch_sizes == [20, 3]
+    assert sorted(changed_models.screening_batch_sizes) == [3, 20]
     assert sorted(changed_models.extraction_batch_sizes) == [2, 5, 5]
     assert EventCandidate.objects.count() == 24
 

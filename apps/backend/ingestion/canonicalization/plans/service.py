@@ -6,17 +6,12 @@ from typing import Any
 
 from django.db import transaction
 from django.utils import timezone
-from events.models import Event, PublicationStatus
+from events.models import Event
 from pydantic import ValidationError as PydanticValidationError
 
 from ingestion.candidates.service import parse_and_validate_candidate_payload
 from ingestion.canonicalization.decisions.locations import check_proposal_locations
-from ingestion.canonicalization.decisions.organizers import (
-    OrganizerEvidence,
-    check_draft_organizers,
-    check_proposal_organizers,
-    organizer_review_flag,
-)
+from ingestion.canonicalization.decisions.organizers import check_proposal_organizers
 from ingestion.canonicalization.decisions.projection import (
     tidy_new_event,
     tidy_occurrence_changes,
@@ -129,9 +124,6 @@ def create_plan(
             if parsed_decision.target_event_id is not None
             else None
         )
-        draft = parsed_decision.action == CanonicalizationAction.ADD or (
-            target is not None and target.publication_status == PublicationStatus.DRAFT
-        )
         source_text = (raw_document or {}).get("text") or ""
         with logged_phase("canonicalization.proposal_validation"):
             effective_decision = parsed_decision.model_copy(deep=True)
@@ -141,37 +133,16 @@ def create_plan(
             elif target is not None:
                 tidy_occurrence_changes(effective_decision, target)
             assign_missing_occurrence_sequences(effective_decision, target)
-            location_flags = check_proposal_locations(
-                effective_decision, draft=draft, source_text=source_text
-            )
+            location_flags = check_proposal_locations(effective_decision, source_text=source_text)
             organizer_flags = []
             if (
                 payload.organizers
                 or parsed_decision.organizer_changes
                 or (parsed_decision.add_event and parsed_decision.add_event.organizers)
             ):
-                if draft:
-                    organizer_flags = check_draft_organizers(
-                        effective_decision, payload.organizers, source_text=source_text
-                    )
-                else:
-                    evidence = OrganizerEvidence(candidate, raw_document)
-                    organizer_flags = check_proposal_organizers(effective_decision, evidence)
-                    if parsed_decision.add_event is None:
-                        flagged_mentions = {flag.get("raw_name") for flag in organizer_flags}
-                        organizer_flags.extend(
-                            organizer_review_flag(
-                                f"candidate.organizers.{index}",
-                                item.name,
-                                item.suggested_organizer_id,
-                                item.source_excerpt,
-                            )
-                            for index, item in enumerate(payload.organizers)
-                            if item.name not in flagged_mentions
-                            and not evidence.supports(
-                                item.suggested_organizer_id, item.name, item.source_excerpt
-                            )
-                        )
+                organizer_flags = check_proposal_organizers(
+                    effective_decision, payload.organizers, source_text=source_text
+                )
             link_only_if_unchanged(effective_decision)
             hard_issues = validate_proposal(candidate, effective_decision, matches=matches)
         log_event("canonicalization.proposal_validated", issue_count=len(hard_issues))

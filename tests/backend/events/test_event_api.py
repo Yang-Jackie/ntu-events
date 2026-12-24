@@ -76,6 +76,27 @@ def test_event_api_exposes_only_published_events() -> None:
     assert client.get(f"/api/v1/events/{draft.pk}/").status_code == 404
 
 
+def test_event_search_matches_organizer_aliases_and_unlinked_names_once() -> None:
+    lab = Organizer.objects.create(name="Data Laboratory", normalized_name="data laboratory")
+    for alias in ("DLAB", "DLAB Academy"):
+        lab.aliases.create(name=alias)
+    linked = make_event("linked-event")
+    EventOrganizer.objects.create(event=linked, organizer=lab, position=0)
+    unlinked = make_event("unlinked-event")
+    EventOrganizer.objects.create(event=unlinked, raw_name="Makers Circle", position=0)
+    make_event("other-event")
+    client = APIClient()
+
+    for search, expected in (
+        ("dlab", linked),
+        ("data laboratory", linked),
+        ("makers circle", unlinked),
+    ):
+        results = client.get("/api/v1/events/", {"q": search}).json()
+        assert results["count"] == 1
+        assert [item["id"] for item in results["results"]] == [expected.pk]
+
+
 def test_event_detail_contains_discovery_data_and_public_source_links() -> None:
     event = make_event("complete-event", title="Complete event")
     event.description = "A complete event description."

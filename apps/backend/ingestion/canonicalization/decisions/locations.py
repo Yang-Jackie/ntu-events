@@ -5,7 +5,7 @@ import re
 from django.db.models import Prefetch
 from events.models import EventOccurrence
 from venues.models import VenueAlias, reviewed_venues
-from venues.resolution import VenueResolver, normalize_location, venue_labels
+from venues.resolution import normalize_location, venue_labels
 
 from ingestion.canonicalization.decisions.grounding import flag_source_excerpt
 from ingestion.contracts import AttendanceMode, ObjectOperation, OccurrenceField
@@ -18,60 +18,51 @@ def supported_venue_ids(resolver, raw_location, attendance_mode, proposed_ids):
     return list(dict.fromkeys(pk for pk in proposed_ids if pk in supported))
 
 
-def check_proposal_locations(proposal, *, draft: bool, source_text: str):
-    resolver = None if draft else VenueResolver()
-    normalized_source = normalize_location(source_text) if draft else ""
+def check_proposal_locations(proposal, *, source_text: str):
+    normalized_source = normalize_location(source_text)
     flags = []
 
     def resolve(value, *, path, raw_location, attendance_mode):
         previous = value.venue_ids or []
-        if resolver is None:
-            eligible = (
+        eligible = (
+            {
+                venue.pk: venue
+                for venue in reviewed_venues()
+                .filter(pk__in=previous)
+                .prefetch_related(
+                    Prefetch("aliases", queryset=VenueAlias.objects.filter(is_verified=True))
+                )
+            }
+            if attendance_mode != AttendanceMode.ONLINE and previous
+            else {}
+        )
+        ids = list(dict.fromkeys(pk for pk in previous if pk in eligible))
+        unmentioned = [pk for pk in ids if not _venue_mentioned(eligible[pk], normalized_source)]
+        if unmentioned:
+            flags.append(
                 {
-                    venue.pk: venue
-                    for venue in reviewed_venues()
-                    .filter(pk__in=previous)
-                    .prefetch_related(
-                        Prefetch("aliases", queryset=VenueAlias.objects.filter(is_verified=True))
-                    )
+                    "code": "VENUE_LABEL_NOT_FOUND",
+                    "path": f"{path}.venue_ids",
+                    "message": "The source has no registered label for these selected venues.",
+                    "venue_ids": unmentioned,
+                    "raw_location_text": raw_location,
                 }
-                if attendance_mode != AttendanceMode.ONLINE and previous
-                else {}
             )
-            ids = list(dict.fromkeys(pk for pk in previous if pk in eligible))
-            unmentioned = [
-                pk for pk in ids if not _venue_mentioned(eligible[pk], normalized_source)
-            ]
-            if unmentioned:
-                flags.append(
-                    {
-                        "code": "VENUE_LABEL_NOT_FOUND",
-                        "path": f"{path}.venue_ids",
-                        "message": "The source has no registered label for these selected venues.",
-                        "venue_ids": unmentioned,
-                        "raw_location_text": raw_location,
-                    }
-                )
-            if attendance_mode != AttendanceMode.ONLINE and (previous or raw_location):
-                flag_source_excerpt(
-                    flags,
-                    source_text=source_text,
-                    excerpt=value.venue_source_excerpt or value.raw_location_text,
-                    path=f"{path}.venue_source_excerpt",
-                )
-            dropped_ids = set(ids) != set(previous)
-            message = "The occurrence has missing or ineligible venue IDs."
-        else:
-            ids = supported_venue_ids(resolver, raw_location, attendance_mode, previous)
-            dropped_ids = ids != previous
-            message = "Missing or unsupported venue IDs for this location wording."
+        if attendance_mode != AttendanceMode.ONLINE and (previous or raw_location):
+            flag_source_excerpt(
+                flags,
+                source_text=source_text,
+                excerpt=value.venue_source_excerpt or value.raw_location_text,
+                path=f"{path}.venue_source_excerpt",
+            )
+        dropped_ids = set(ids) != set(previous)
         value.venue_ids = ids
         if dropped_ids or (raw_location and not ids and attendance_mode != AttendanceMode.ONLINE):
             flags.append(
                 {
                     "code": "VENUE_ID_UNSUPPORTED" if previous else "VENUE_ID_MISSING",
                     "path": f"{path}.venue_ids",
-                    "message": message,
+                    "message": "The occurrence has missing or ineligible venue IDs.",
                     "raw_location_text": raw_location,
                     "suggested_venue_ids": previous,
                     "resolved_venue_ids": ids,

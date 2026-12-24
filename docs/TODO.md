@@ -21,6 +21,18 @@ these capabilities, agree handling of unknown or stale facts and any needed API
 changes. Avoid inferring that an event is ongoing or registration is open solely
 from a partial schedule or the presence of a link.
 
+## Organizer byline (Milestone 8)
+
+`apps/web/components/event-card.tsx` and `apps/web/app/events/[id]/page.tsx`
+show the main organizer (`is_primary`) and, when none is marked, fall back to
+the first organizer listed. That first entry can be a sponsor, partner, or
+exhibitor, so the page can credit a group that does not run the event.
+
+Show "By X" only for the organizer with `is_primary: true`. When there is none,
+leave the byline out. Many Events have no main organizer, so cards and detail
+pages need to look right without one. The detail page can still list the other
+organizers with their `role`, for example "Sponsor".
+
 ## Telegram client and session lifecycle (Milestone 10)
 
 The worker currently rebuilds the underlying Telethon client for each job, and
