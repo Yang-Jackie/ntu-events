@@ -7,7 +7,17 @@ import pytest
 from ingestion.errors import RetryableIngestionError
 from ingestion.pipelines.telegram.adapter import TelegramFetcher, _normalize_message
 from telethon.errors import ServerError, TimedOutError
-from telethon.tl.types import MessageEntityTextUrl, MessageEntityUrl
+from telethon.tl.custom.forward import Forward
+from telethon.tl.types import (
+    Channel,
+    ChatPhotoEmpty,
+    MessageEntityTextUrl,
+    MessageEntityUrl,
+    MessageFwdHeader,
+    PeerChannel,
+    PeerUser,
+    User,
+)
 
 
 @pytest.mark.asyncio
@@ -128,3 +138,61 @@ def test_telegram_message_preserves_entity_and_button_links() -> None:
 
     assert edited.text == normalized.text
     assert edited.content_hash != normalized.content_hash
+
+
+UNKNOWN_ORIGIN = {
+    "channel_title": None,
+    "channel_username": None,
+    "source_url": None,
+    "published_at": "2026-08-09T01:00:00+08:00",
+}
+
+
+@pytest.mark.parametrize(
+    ("header", "expected"),
+    [
+        (None, None),
+        (
+            {"from_id": PeerChannel(99), "channel_post": 12},
+            {
+                "channel_title": "Original channel",
+                "channel_username": "original_channel",
+                "source_url": "https://t.me/original_channel/12",
+                "published_at": "2026-08-09T01:00:00+08:00",
+            },
+        ),
+        ({"from_id": PeerChannel(100), "channel_post": 12}, UNKNOWN_ORIGIN),
+        ({"from_id": PeerUser(5)}, UNKNOWN_ORIGIN),
+        ({"from_name": "Hidden person"}, UNKNOWN_ORIGIN),
+    ],
+    ids=["original", "channel", "unavailable channel", "person", "hidden person"],
+)
+def test_forwarded_post_records_its_original_channel_but_not_a_person(header, expected) -> None:
+    channel = Channel(
+        id=99,
+        title="Original channel",
+        username="original_channel",
+        photo=ChatPhotoEmpty(),
+        date=None,
+        access_hash=1,
+    )
+    entities = {-1000000000099: channel, 5: User(id=5, first_name="Private person")}
+    client = SimpleNamespace(_mb_entity_cache=SimpleNamespace(get=lambda _: None))
+    forward = header and Forward(
+        client,
+        MessageFwdHeader(date=datetime(2026, 8, 8, 17, tzinfo=UTC), **header),
+        entities,
+    )
+
+    normalized = _normalize_message(
+        SimpleNamespace(
+            id=8, raw_text="Join us", date=datetime(2026, 8, 10, tzinfo=UTC), forward=forward
+        ),
+        SimpleNamespace(id=12345, title="Test Telegram channel"),
+        "test_channel",
+        datetime(2026, 8, 11, tzinfo=UTC),
+    )
+
+    assert json.loads(normalized.raw_bytes())["forwarded_from"] == expected
+    assert normalized.prompt_record()["forwarded_from"] == expected
+    assert normalized.prompt_record()["is_forwarded"] is (expected is not None)

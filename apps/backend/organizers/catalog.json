@@ -37,6 +37,7 @@
     "nbs-ai-for-finance": "https://www.ntu.edu.sg/business/news-events/events/detail/2026/11/20/default-calendar/2026-nbs-conference-on-ai-for-finance",
     "nbs-clubs": "https://www.ntu.edu.sg/business/admissions/ugadmission/undergraduate-student-life/nbs-student-clubs",
     "nie-student-clubs": "https://www.ntu.edu.sg/docs/nielibraries/ote-documents/programme/general-information.pdf#page=90",
+    "ntu-sentinels-rename": "https://t.me/ntucybersecurityclub/156",
     "research-directory": "https://www.ntu.edu.sg/research/research-capabilities/research-institutes-centres",
     "sap-scale": "https://nus.edu.sg/cfg/events/details/3940",
     "sbs-biohackathon": "https://gohwils.github.io/biodatascience/",
@@ -1770,9 +1771,10 @@
     },
     {
       "code": "ntu-cybersecurity-club",
-      "name": "NTU Cybersecurity Club",
+      "name": "NTU Sentinels",
       "type": "NTU_STUDENT_ORGANISATION",
-      "source": "welcome-week-2026"
+      "source": "ntu-sentinels-rename",
+      "aliases": ["NTU Cybersecurity Club"]
     },
     {
       "code": "ntu-dancesport-academy",

@@ -42,7 +42,7 @@ class TelegramMessage:
     edited_at: datetime | None
     text: str
     reply_to_message_id: int | None
-    forwarded_from: str | None
+    forwarded_from: dict[str, str | None] | None
     retrieved_at: datetime
     content_hash: str
     links: tuple[TelegramLink, ...] = ()
@@ -57,6 +57,7 @@ class TelegramMessage:
             "channel_title": self.channel_title,
             "channel_username": self.channel_username,
             "is_forwarded": self.forwarded_from is not None,
+            "forwarded_from": self.forwarded_from,
             "published_at": self.published_at.astimezone(SINGAPORE_TIMEZONE).isoformat(),
             "source_url": self.source_url,
             "text": self.text,
@@ -203,8 +204,6 @@ def _normalize_message(
     text = message.raw_text or ""
     links = _extract_links(message)
     reply = getattr(message, "reply_to", None)
-    forwarded = getattr(message, "forward", None)
-    forwarded_from = str(forwarded) if forwarded else None
     return TelegramMessage(
         message_id=int(message.id),
         channel_id=int(entity.id),
@@ -215,11 +214,34 @@ def _normalize_message(
         edited_at=getattr(message, "edit_date", None),
         text=text,
         reply_to_message_id=getattr(reply, "reply_to_msg_id", None),
-        forwarded_from=forwarded_from,
+        forwarded_from=_forward_origin(message),
         retrieved_at=retrieved_at,
         content_hash=_content_hash(text, links),
         links=links,
     )
+
+
+def _forward_origin(message: Any) -> dict[str, str | None] | None:
+    """Describe the channel a post was forwarded from, or return None for an original post.
+
+    A forward whose channel is unknown still returns a record, so it never counts as original.
+    A person who was forwarded is not named.
+    """
+    forward = getattr(message, "forward", None)
+    if not forward:
+        return None
+    channel_username = getattr(forward.chat, "username", None)
+    has_link = channel_username and forward.channel_post
+    return {
+        "channel_title": getattr(forward.chat, "title", None),
+        "channel_username": channel_username,
+        "source_url": f"https://t.me/{channel_username}/{forward.channel_post}"
+        if has_link
+        else None,
+        "published_at": forward.date.astimezone(SINGAPORE_TIMEZONE).isoformat()
+        if forward.date
+        else None,
+    }
 
 
 def _extract_links(message: Any) -> tuple[TelegramLink, ...]:

@@ -334,6 +334,9 @@ role, a source excerpt, and an optional ID. For example, a club coordinating tea
 applications can be recorded with that role. First-person wording in an original
 Telegram post can identify a participant when the owner has associated the
 source with that organizer. Forwarded invitations do not support that inference.
+For a forwarded post, the pipeline stores and sends the model the original
+channel's name, post link, and publication time when Telegram provides them. A
+forward from a person is marked as forwarded without naming them.
 
 Duplicate matching and updates to Events outside DRAFT still check the selected
 IDs against the registry names and aliases and the source excerpt. For these
