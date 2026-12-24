@@ -13,9 +13,11 @@ The December 2026 seed combines the
 [research directory](https://www.ntu.edu.sg/research/research-capabilities/research-institutes-centres),
 [NTUSU Student Experience Fair roster](https://www.ntususg.org/welcome-week),
 [hall councils](https://www.ntu.edu.sg/life-at-ntu/student-life/find-your-tribe/residential-experience/hall-council),
-and school-specific club listings. It includes all 23 hall councils. The full
-CCA directory is on the [student intranet](https://www.ntu.edu.sg/hey/search-stories/detail/7-burning-questions-from-freshmen-answered),
-so public club coverage is partial. Annual fair listings establish group
+and school-specific club listings. It includes all 23 hall councils. NTU's
+public [club sign-up page](https://sphere.ntu.edu.sg/club_signup?view=all) lists
+the registered student groups. Club coverage is still partial: the seed leaves
+out most graduate clubs, sports teams, NIE clubs, and welfare projects on that
+page until a source mentions them. Annual fair listings establish group
 identity. Each Event needs its own evidence for the participant's role. The
 [draft attribution policy](../TECHNICAL_SPECIFICATION.md#model-led-attribution-for-drafts)
 explains how the model uses that evidence to attribute an event or interpret a
@@ -34,6 +36,8 @@ examples include the
 [Nanyang Blockchain Conference](https://www.ntu.edu.sg/cctf/news-events/news/detail/nanyang-blockchain-conference-2026)
 or the
 [JOIM Singapore Conference](https://www.ntu.edu.sg/business/news-events/events/detail/2026/11/23/default-calendar/joim-conference-singapore).
+The seed also includes the agencies, companies, and cybersecurity communities
+that ingested announcements named as sponsors, hosts, or partners.
 External coverage grows as new events provide evidence of these roles.
 
 ## Maintain the seed

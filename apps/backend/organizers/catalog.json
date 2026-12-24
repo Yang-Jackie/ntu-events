@@ -1,11 +1,12 @@
 {
-  "reviewed_on": "2026-12-19",
+  "reviewed_on": "2026-12-24",
   "sources": {
     "aapa-2026": "https://www.ntu.edu.sg/ncpa/news-events/news/detail/2026-aapa-annual-conference-successfully-held-at-nanyang-technological-university--singapore",
     "academic-directory": "https://www.ntu.edu.sg/footer/a-z-directory",
     "adm-clubs": "https://www.ntu.edu.sg/adm/student-life",
     "ai-and-public-policy": "https://www.ntu.edu.sg/ncpa/news-events/news/detail/the-2nd-ai-and-public-policy-international-conference---tfsc-paper-development-workshop-successfully-held-at-ntu-singapore",
     "aisp-iot": "https://www.ntu.edu.sg/news/detail/detail/new-stackable-work-study-degree-programme-in-computing/speech-by-professor-ling-san-deputy-president-provost-at-the-launch-of-work-study-degree-programme-in-computing-aisp-iot-security-sharing-2023",
+    "amazon-web-services": "https://aws.amazon.com/what-is-aws/",
     "apors-2026": "https://www.ntu.edu.sg/spms/news-events/news/detail/apors-youth-forum-2026-brings-early-career-operations-researchers-to-ntu",
     "arts-clubs": "https://www.ntu.edu.sg/life-at-ntu/student-life/find-your-tribe/arts-culture/arts---culture-clubs",
     "ase-clubs": "https://www.ntu.edu.sg/ase/aboutus/contact-us",
@@ -15,7 +16,13 @@
     "ccds-ilab": "https://ilabccds.com/",
     "cceb-clubs": "https://www.ntu.edu.sg/cceb/cceb-student-life/student-clubs-interest-groups",
     "cee-clubs": "https://www.ntu.edu.sg/cee/student-life/clubs",
+    "cisco": "https://www.cisco.com/site/us/en/about/index.html",
+    "club-signup": "https://sphere.ntu.edu.sg/club_signup?view=all",
+    "csa": "https://www.csa.gov.sg/about-csa/who-we-are/",
+    "csit": "https://www.csit.gov.sg/",
     "cysat-asia": "https://www.ntu.edu.sg/docs/cybersecurityresearchprogramlibraries/default-document-library/crpo-newsletter-march-2026_compressed.pdf?Status=Master#page=3",
+    "div0": "https://www.div0.sg/",
+    "dso": "https://www.dso.org.sg/",
     "economics-case-competition": "https://www.ntu.edu.sg/sss/news-events/news/detail/ntu-economics-students",
     "eee-club": "https://www.ntu.edu.sg/eee/student-life/eee-club",
     "eee-graduate-club": "https://blogs.ntu.edu.sg/sao-eeegsc/about-us/constitution/",
@@ -23,22 +30,37 @@
     "entrepreneurship-academy": "https://www.ntu.edu.sg/ntupreneur/home",
     "facts-events": "https://www.ntu.edu.sg/facts/news-events",
     "financial-research-events": "https://www.ntu.edu.sg/csfi/our-events",
+    "garage-eee": "https://www.ntu.edu.sg/eee/student-life/garage",
+    "gdg-on-campus-ntu": "https://gdg.community.dev/gdg-on-campus-nanyang-technological-university-singapore-singapore/",
+    "google": "https://about.google/",
     "graduate-forums": "https://www.ntu.edu.sg/graduate-college/student-life/postgraduate-professional-development/workshop-forums",
     "hall-councils": "https://www.ntu.edu.sg/life-at-ntu/student-life/find-your-tribe/residential-experience/hall-council",
     "hpc-club": "https://psl-ntu.github.io/people/",
+    "htx": "https://www.htx.gov.sg/who-we-are/",
     "ins-pire": "https://www.ntu.edu.sg/education/inspire/ai-for-education-singapore/about-us",
     "international-student-associations": "https://www.ntu.edu.sg/about-us/global/students/guide-for-international-students",
+    "isaca-singapore": "https://engage.isaca.org/singaporechapter/home",
+    "jane-street": "https://www.janestreet.com/who-we-are/",
     "joim-conference-2026": "https://www.ntu.edu.sg/business/news-events/events/detail/2026/11/23/default-calendar/joim-conference-singapore",
+    "kaspersky": "https://www.kaspersky.com/about",
     "library": "https://www.ntu.edu.sg/education/libraries/about-ntu-library",
+    "lkcmedsoc": "https://www.ntu.edu.sg/medicine/education/student-life/lkcmedsoc",
     "management-centres": "https://www.ntu.edu.sg/business/research/research-centres",
     "mathematics-teachers-2026": "https://www.ntu.edu.sg/nie/news-events/events/detail/2026/06/05/default-calendar/mathematics-teachers-conference-2026-%28mtc2026",
     "medical-humanities-2026": "https://www.ntu.edu.sg/hass/news-events/news/detail/beyond-the-clinical--exploring-the-human-experience-of-illness-and-care",
+    "micron": "https://www.micron.com/about",
     "mlda": "https://www.ntu.edu.sg/eee/student-life/mlda",
     "nbs-ai-for-finance": "https://www.ntu.edu.sg/business/news-events/events/detail/2026/11/20/default-calendar/2026-nbs-conference-on-ai-for-finance",
     "nbs-clubs": "https://www.ntu.edu.sg/business/admissions/ugadmission/undergraduate-student-life/nbs-student-clubs",
     "nie-student-clubs": "https://www.ntu.edu.sg/docs/nielibraries/ote-documents/programme/general-information.pdf#page=90",
+    "ntu-museum": "https://www.ntu.edu.sg/life-at-ntu/museum",
     "ntu-sentinels-rename": "https://t.me/ntucybersecurityclub/156",
+    "nus-greyhats": "https://nusgreyhats.org/",
+    "nvidia": "https://www.nvidia.com/en-us/about-nvidia/",
+    "pintu": "https://id.wikipedia.org/wiki/PINTU_Singapura",
+    "range-village": "https://www.rangevillage.org/about-1",
     "research-directory": "https://www.ntu.edu.sg/research/research-capabilities/research-institutes-centres",
+    "research-innovation-directory": "https://www.ntu.edu.sg/footer/a-z-directory/research-innovation",
     "sap-scale": "https://nus.edu.sg/cfg/events/details/3940",
     "sbs-biohackathon": "https://gohwils.github.io/biodatascience/",
     "scds": "https://ntuscds.com/",
@@ -48,18 +70,37 @@
     "student-life": "https://www.ntu.edu.sg/admissions/undergraduate/why-ntu/vibrant-campus-life/clubs-and-societies",
     "sustainability-clubs": "https://www.ntu.edu.sg/about-us/sustainability/green-campus/student-groups",
     "taisp-mlda": "https://www.ntu.edu.sg/computing/news-events/news/detail/taisp-x-mlda--first-time-collaboration-sparks-hands-on-ai-learning",
+    "tedxntu": "https://www.tedxntu.sg/",
+    "tencent": "https://www.tencent.com/en-us/about.html",
+    "tryhackme": "https://tryhackme.com/about",
     "university-offices": "https://www.ntu.edu.sg/about-us/contact-us",
+    "usp-club": "https://blogs.ntu.edu.sg/sao-ntuuspclub/",
     "weevolunteer": "https://www.weeworks.wkwsci.ntu.edu.sg/WeeVolunteer/about-us.html",
     "welcome-week-2026": "https://www.ntususg.org/welcome-week",
     "wkwsci-clubs": "https://www.ntu.edu.sg/wkwsci/student-life/student-organisations",
+    "worldquant": "https://www.worldquant.com/who-we-are/",
     "zaobao-lecture-2026": "https://www.ntu.edu.sg/ncpa/news-events/news/detail/from-seeking-recognition-to-knowing-ourselves--professor-xiang-biao-on-what-it-means-to--be-ourselves"
   },
   "organizers": [
+    {
+      "code": "amazon-web-services",
+      "name": "Amazon Web Services",
+      "type": "EXTERNAL_COMPANY",
+      "source": "amazon-web-services",
+      "aliases": ["AWS", "AWS SG"]
+    },
     {
       "code": "anton-paar",
       "name": "Anton Paar",
       "type": "EXTERNAL_COMPANY",
       "source": "facts-events"
+    },
+    {
+      "code": "cisco",
+      "name": "Cisco",
+      "type": "EXTERNAL_COMPANY",
+      "source": "cisco",
+      "aliases": ["Cisco Systems"]
     },
     {
       "code": "cysec",
@@ -68,10 +109,41 @@
       "source": "cysat-asia"
     },
     {
+      "code": "google",
+      "name": "Google",
+      "type": "EXTERNAL_COMPANY",
+      "source": "google"
+    },
+    {
+      "code": "jane-street",
+      "name": "Jane Street",
+      "type": "EXTERNAL_COMPANY",
+      "source": "jane-street"
+    },
+    {
+      "code": "kaspersky",
+      "name": "Kaspersky",
+      "type": "EXTERNAL_COMPANY",
+      "source": "kaspersky"
+    },
+    {
       "code": "lianhe-zaobao",
       "name": "Lianhe Zaobao",
       "type": "EXTERNAL_COMPANY",
       "source": "zaobao-lecture-2026"
+    },
+    {
+      "code": "micron-technology",
+      "name": "Micron Technology",
+      "type": "EXTERNAL_COMPANY",
+      "source": "micron",
+      "aliases": ["Micron"]
+    },
+    {
+      "code": "nvidia",
+      "name": "NVIDIA",
+      "type": "EXTERNAL_COMPANY",
+      "source": "nvidia"
     },
     {
       "code": "sap-singapore",
@@ -93,11 +165,57 @@
       "source": "graduate-forums"
     },
     {
+      "code": "tencent",
+      "name": "Tencent",
+      "type": "EXTERNAL_COMPANY",
+      "source": "tencent"
+    },
+    {
+      "code": "tryhackme",
+      "name": "TryHackMe",
+      "type": "EXTERNAL_COMPANY",
+      "source": "tryhackme"
+    },
+    {
+      "code": "worldquant",
+      "name": "WorldQuant",
+      "type": "EXTERNAL_COMPANY",
+      "source": "worldquant"
+    },
+    {
+      "code": "centre-for-strategic-infocomm-technologies",
+      "name": "Centre for Strategic Infocomm Technologies",
+      "type": "GOVERNMENT_PUBLIC_AGENCY",
+      "source": "csit",
+      "aliases": ["CSIT"]
+    },
+    {
+      "code": "cyber-security-agency-of-singapore",
+      "name": "Cyber Security Agency of Singapore",
+      "type": "GOVERNMENT_PUBLIC_AGENCY",
+      "source": "csa",
+      "aliases": ["CSA", "Cyber Security Agency"]
+    },
+    {
       "code": "defence-science-and-technology-agency",
       "name": "Defence Science and Technology Agency",
       "type": "GOVERNMENT_PUBLIC_AGENCY",
       "source": "brainhack-2026",
       "aliases": ["DSTA", "Defence Science & Technology Agency"]
+    },
+    {
+      "code": "dso-national-laboratories",
+      "name": "DSO National Laboratories",
+      "type": "GOVERNMENT_PUBLIC_AGENCY",
+      "source": "dso",
+      "aliases": ["DSO"]
+    },
+    {
+      "code": "home-team-science-and-technology-agency",
+      "name": "Home Team Science and Technology Agency",
+      "type": "GOVERNMENT_PUBLIC_AGENCY",
+      "source": "htx",
+      "aliases": ["HTX", "Home Team Science & Technology Agency"]
     },
     {
       "code": "singapore-civil-defence-force",
@@ -142,6 +260,13 @@
       "aliases": ["AME"]
     },
     {
+      "code": "division-zero",
+      "name": "Division Zero",
+      "type": "NONPROFIT_COMMUNITY",
+      "source": "div0",
+      "aliases": ["Div0", "Div0-N0H4TS", "N0H4TS"]
+    },
+    {
       "code": "ieee-technology-and-engineering-management-society",
       "name": "IEEE Technology and Engineering Management Society",
       "type": "NONPROFIT_COMMUNITY",
@@ -149,10 +274,23 @@
       "aliases": ["IEEE TEMS"]
     },
     {
+      "code": "isaca-singapore-chapter",
+      "name": "ISACA Singapore Chapter",
+      "type": "NONPROFIT_COMMUNITY",
+      "source": "isaca-singapore",
+      "aliases": ["ISACA Singapore"]
+    },
+    {
       "code": "nus-economics-society",
       "name": "NUS Economics Society",
       "type": "NONPROFIT_COMMUNITY",
       "source": "economics-case-competition"
+    },
+    {
+      "code": "nus-greyhats",
+      "name": "NUS Greyhats",
+      "type": "NONPROFIT_COMMUNITY",
+      "source": "nus-greyhats"
     },
     {
       "code": "operational-research-society-of-singapore",
@@ -179,6 +317,13 @@
       "name": "SMU Economics Intelligence Club",
       "type": "NONPROFIT_COMMUNITY",
       "source": "economics-case-competition"
+    },
+    {
+      "code": "the-range-village",
+      "name": "The Range Village",
+      "type": "NONPROFIT_COMMUNITY",
+      "source": "range-village",
+      "aliases": ["Range Village"]
     },
     {
       "code": "academy-for-professional-and-continuing-education",
@@ -240,11 +385,37 @@
       "source": "library"
     },
     {
+      "code": "ntu-museum",
+      "name": "NTU Museum",
+      "type": "NTU_CENTRAL_UNIT",
+      "source": "ntu-museum"
+    },
+    {
+      "code": "ntuitive",
+      "name": "NTUitive",
+      "type": "NTU_CENTRAL_UNIT",
+      "source": "university-offices",
+      "aliases": ["NTUitive Pte Ltd"]
+    },
+    {
+      "code": "office-of-alumni-engagement",
+      "name": "Office of Alumni Engagement",
+      "type": "NTU_CENTRAL_UNIT",
+      "source": "university-offices"
+    },
+    {
       "code": "office-of-campus-housing",
       "name": "Office of Campus Housing",
       "type": "NTU_CENTRAL_UNIT",
       "source": "university-offices",
       "aliases": ["OCH"]
+    },
+    {
+      "code": "office-of-global-education-and-mobility",
+      "name": "Office of Global Education and Mobility",
+      "type": "NTU_CENTRAL_UNIT",
+      "source": "university-offices",
+      "aliases": ["OGEM"]
     },
     {
       "code": "office-of-international-engagement",
@@ -278,6 +449,13 @@
       "aliases": ["UAO"]
     },
     {
+      "code": "university-wellbeing-office",
+      "name": "University Wellbeing Office",
+      "type": "NTU_CENTRAL_UNIT",
+      "source": "university-offices",
+      "aliases": ["UWO"]
+    },
+    {
       "code": "advanced-manufacturing-engineering-centre",
       "name": "Advanced Manufacturing Engineering Centre",
       "type": "NTU_RESEARCH_CENTRE_INSTITUTE",
@@ -290,6 +468,13 @@
       "type": "NTU_RESEARCH_CENTRE_INSTITUTE",
       "source": "research-directory",
       "aliases": ["ARISE"]
+    },
+    {
+      "code": "air-traffic-management-research-institute",
+      "name": "Air Traffic Management Research Institute",
+      "type": "NTU_RESEARCH_CENTRE_INSTITUTE",
+      "source": "research-innovation-directory",
+      "aliases": ["ATMRI"]
     },
     {
       "code": "asian-business-case-centre",
@@ -439,6 +624,13 @@
       "aliases": ["CMNE"]
     },
     {
+      "code": "centre-for-modern-languages",
+      "name": "Centre for Modern Languages",
+      "type": "NTU_RESEARCH_CENTRE_INSTITUTE",
+      "source": "research-innovation-directory",
+      "aliases": ["CML"]
+    },
+    {
       "code": "centre-for-optical-fibre-technology",
       "name": "Centre for Optical Fibre Technology",
       "type": "NTU_RESEARCH_CENTRE_INSTITUTE",
@@ -543,6 +735,13 @@
       "source": "research-directory"
     },
     {
+      "code": "confucius-institute-ntu",
+      "name": "Confucius Institute, NTU",
+      "type": "NTU_RESEARCH_CENTRE_INSTITUTE",
+      "source": "research-innovation-directory",
+      "aliases": ["Confucius Institute"]
+    },
+    {
       "code": "culture-science-innovations",
       "name": "Culture Science Innovations",
       "type": "NTU_RESEARCH_CENTRE_INSTITUTE",
@@ -562,6 +761,13 @@
       "type": "NTU_RESEARCH_CENTRE_INSTITUTE",
       "source": "research-directory",
       "aliases": ["CRPO"]
+    },
+    {
+      "code": "digital-trust-centre",
+      "name": "Digital Trust Centre",
+      "type": "NTU_RESEARCH_CENTRE_INSTITUTE",
+      "source": "research-innovation-directory",
+      "aliases": ["DTC"]
     },
     {
       "code": "early-mental-potential-wellbeing-research-centre",
@@ -669,6 +875,13 @@
       "aliases": ["IDMxS"]
     },
     {
+      "code": "institute-of-advanced-studies",
+      "name": "Institute of Advanced Studies",
+      "type": "NTU_RESEARCH_CENTRE_INSTITUTE",
+      "source": "research-innovation-directory",
+      "aliases": ["IAS"]
+    },
+    {
       "code": "institute-of-catastrophe-risk-management",
       "name": "Institute of Catastrophe Risk Management",
       "type": "NTU_RESEARCH_CENTRE_INSTITUTE",
@@ -720,6 +933,13 @@
       "type": "NTU_RESEARCH_CENTRE_INSTITUTE",
       "source": "research-directory",
       "aliases": ["NCPA"]
+    },
+    {
+      "code": "nanyang-environment-and-water-research-institute",
+      "name": "Nanyang Environment and Water Research Institute",
+      "type": "NTU_RESEARCH_CENTRE_INSTITUTE",
+      "source": "research-innovation-directory",
+      "aliases": ["NEWRI", "Nanyang Environment & Water Research Institute"]
     },
     {
       "code": "national-centre-for-advanced-integrated-photonics",
@@ -824,6 +1044,13 @@
       "type": "NTU_RESEARCH_CENTRE_INSTITUTE",
       "source": "research-directory",
       "aliases": ["SaRC"]
+    },
+    {
+      "code": "singapore-centre-for-3d-printing",
+      "name": "Singapore Centre for 3D Printing",
+      "type": "NTU_RESEARCH_CENTRE_INSTITUTE",
+      "source": "research-innovation-directory",
+      "aliases": ["SC3DP"]
     },
     {
       "code": "singapore-centre-for-environmental-life-sciences-engineering",
@@ -1343,6 +1570,12 @@
       "unit": "School of Civil and Environmental Engineering"
     },
     {
+      "code": "cn-yang-scholars-club",
+      "name": "CN Yang Scholars' Club",
+      "type": "NTU_STUDENT_ORGANISATION",
+      "source": "club-signup"
+    },
+    {
       "code": "communication-and-information-club",
       "name": "Communication and Information Club",
       "type": "NTU_STUDENT_ORGANISATION",
@@ -1420,6 +1653,19 @@
       "unit": "School of Chemistry, Chemical Engineering and Biotechnology"
     },
     {
+      "code": "garage-eee",
+      "name": "Garage@EEE",
+      "type": "NTU_STUDENT_ORGANISATION",
+      "source": "garage-eee"
+    },
+    {
+      "code": "gdg-on-campus-nanyang-technological-university",
+      "name": "GDG on Campus Nanyang Technological University",
+      "type": "NTU_STUDENT_ORGANISATION",
+      "source": "gdg-on-campus-ntu",
+      "aliases": ["GDG on Campus NTU"]
+    },
+    {
       "code": "human-resource-consulting-club",
       "name": "Human Resource Consulting Club",
       "type": "NTU_STUDENT_ORGANISATION",
@@ -1450,12 +1696,25 @@
       "aliases": ["NTU Investment Interactive Club"]
     },
     {
+      "code": "lkcmedicine-students-medical-society",
+      "name": "LKCMedicine Students' Medical Society",
+      "type": "NTU_STUDENT_ORGANISATION",
+      "source": "lkcmedsoc",
+      "aliases": ["LKCMedSoc", "Students' Medical Society"]
+    },
+    {
       "code": "machine-learning-and-data-analytics-laboratory",
       "name": "Machine Learning and Data Analytics Laboratory",
       "type": "NTU_STUDENT_ORGANISATION",
       "source": "mlda",
       "aliases": ["MLDA@EEE", "MLDA", "MLDA@EEE Club"],
       "unit": "School of Electrical and Electronic Engineering"
+    },
+    {
+      "code": "mae-robotics-club",
+      "name": "MAE Robotics Club",
+      "type": "NTU_STUDENT_ORGANISATION",
+      "source": "club-signup"
     },
     {
       "code": "markethink",
@@ -1816,6 +2075,13 @@
       "unit": "School of Humanities"
     },
     {
+      "code": "ntu-entrepreneurship-society",
+      "name": "NTU Entrepreneurship Society",
+      "type": "NTU_STUDENT_ORGANISATION",
+      "source": "club-signup",
+      "aliases": ["Entrepreneurship Society"]
+    },
+    {
       "code": "ntu-esports-society",
       "name": "NTU eSports Society",
       "type": "NTU_STUDENT_ORGANISATION",
@@ -1913,6 +2179,13 @@
       "type": "NTU_STUDENT_ORGANISATION",
       "source": "soh-clubs",
       "unit": "School of Humanities"
+    },
+    {
+      "code": "ntu-honours-college-club",
+      "name": "NTU Honours College Club",
+      "type": "NTU_STUDENT_ORGANISATION",
+      "source": "club-signup",
+      "aliases": ["Honours College Club"]
     },
     {
       "code": "ntu-hpc-ai-club",
@@ -2078,6 +2351,13 @@
       "type": "NTU_STUDENT_ORGANISATION",
       "source": "welcome-week-2026",
       "aliases": ["PERBAYU"]
+    },
+    {
+      "code": "ntu-open-source-society",
+      "name": "NTU Open Source Society",
+      "type": "NTU_STUDENT_ORGANISATION",
+      "source": "club-signup",
+      "aliases": ["NTUOSS", "Open Source Society"]
     },
     {
       "code": "ntu-outdoor-adventure-club",
@@ -2306,6 +2586,13 @@
       "source": "welcome-week-2026"
     },
     {
+      "code": "ntu-usp-club",
+      "name": "NTU-USP Club",
+      "type": "NTU_STUDENT_ORGANISATION",
+      "source": "usp-club",
+      "aliases": ["NTU USP Club", "University Scholars Programme Club"]
+    },
+    {
       "code": "ntu-varsity-sports-association",
       "name": "NTU Varsity Sports Association",
       "type": "NTU_STUDENT_ORGANISATION",
@@ -2400,11 +2687,24 @@
       "source": "welcome-week-2026"
     },
     {
+      "code": "pelajar-indonesia-ntu",
+      "name": "Pelajar Indonesia NTU",
+      "type": "NTU_STUDENT_ORGANISATION",
+      "source": "pintu",
+      "aliases": ["PINTU", "PINTU Singapura"]
+    },
+    {
       "code": "red-cross-youth-ntu-chapter",
       "name": "Red Cross Youth NTU Chapter",
       "type": "NTU_STUDENT_ORGANISATION",
       "source": "welcome-week-2026",
       "aliases": ["NTU Red Cross Youth"]
+    },
+    {
+      "code": "renaissance-engineering-club",
+      "name": "Renaissance Engineering Club",
+      "type": "NTU_STUDENT_ORGANISATION",
+      "source": "club-signup"
     },
     {
       "code": "risk-advisory-analytics-club",
@@ -2445,6 +2745,13 @@
       "unit": "School of Physical and Mathematical Sciences"
     },
     {
+      "code": "students-biological-sciences-club",
+      "name": "Students' Biological Sciences Club",
+      "type": "NTU_STUDENT_ORGANISATION",
+      "source": "club-signup",
+      "aliases": ["Biological Sciences Club"]
+    },
+    {
       "code": "students-for-the-exploration-and-development-of-space-ntu",
       "name": "Students for the Exploration and Development of Space (NTU)",
       "type": "NTU_STUDENT_ORGANISATION",
@@ -2458,6 +2765,13 @@
       "source": "nbs-clubs",
       "aliases": ["NTU TAC"],
       "unit": "Nanyang Business School"
+    },
+    {
+      "code": "tedxntu",
+      "name": "TEDxNTU",
+      "type": "NTU_STUDENT_ORGANISATION",
+      "source": "tedxntu",
+      "aliases": ["TEDx NTU"]
     },
     {
       "code": "the-ies-ntu-student-chapter",
