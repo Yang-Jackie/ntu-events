@@ -6,7 +6,9 @@ from ingestion.contracts import (
     AttendanceMode,
     CandidateOccurrence,
     CandidateRegistration,
+    CanonicalizationDecision,
     CanonicalizationProposal,
+    CanonicalOccurrenceChange,
     CanonicalOccurrenceValue,
     CanonicalRegistrationValue,
     EventCandidatePayload,
@@ -187,8 +189,8 @@ def test_extraction_schema_exposes_urls_as_plain_strings() -> None:
     [
         (ExtractionBatch, CandidateOccurrence, ("start_time", "end_time")),
         (ExtractionBatch, CandidateRegistration, ("opens_time", "closes_time")),
-        (CanonicalizationProposal, CanonicalOccurrenceValue, ("start_time", "end_time")),
-        (CanonicalizationProposal, CanonicalRegistrationValue, ("opens_time", "closes_time")),
+        (CanonicalizationDecision, CanonicalOccurrenceValue, ("start_time", "end_time")),
+        (CanonicalizationDecision, CanonicalRegistrationValue, ("opens_time", "closes_time")),
     ],
 )
 def test_sdk_time_schema_requires_offset_free_wall_clock(output_model, value_model, fields) -> None:
@@ -218,6 +220,57 @@ def test_sdk_time_schema_requires_offset_free_wall_clock(output_model, value_mod
             "7:00:00",
         ):
             assert not re.fullmatch(pattern, invalid)
+
+
+VALUE = {name: None for name in CanonicalOccurrenceValue.model_fields}
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"operation": "ADD", "id": None, "changed_fields": [], "value": None}, "ADD requires"),
+        ({"operation": "ADD", "id": 7, "changed_fields": [], "value": VALUE}, "ADD requires"),
+        (
+            {"operation": "UPDATE", "id": 7, "changed_fields": ["LABEL"], "value": None},
+            "UPDATE requires",
+        ),
+        (
+            {"operation": "UPDATE", "id": 7, "changed_fields": [], "value": VALUE},
+            "UPDATE requires",
+        ),
+        (
+            {"operation": "REMOVE", "id": 7, "changed_fields": [], "value": VALUE},
+            "REMOVE requires",
+        ),
+        (
+            {"operation": "UPDATE", "id": 7, "changed_fields": ["LABEL"] * 2, "value": VALUE},
+            "changed more than once",
+        ),
+    ],
+)
+def test_incomplete_object_changes_do_not_parse(change, message) -> None:
+    with pytest.raises(ValidationError, match=message):
+        CanonicalOccurrenceChange.model_validate(change)
+
+
+def test_model_answer_cannot_change_one_object_twice_or_write_a_new_event() -> None:
+    change = {"operation": "UPDATE", "id": 7, "changed_fields": ["LABEL"], "value": VALUE}
+    answer = {
+        "action": "UPDATE",
+        "target_event_id": 1,
+        "reasoning": "Two edits to one session.",
+        "event_changes": [],
+        "classification_changes": [],
+        "organizer_changes": [],
+        "occurrence_changes": [change],
+        "registration_changes": [],
+    }
+    CanonicalizationDecision.model_validate(answer)
+    with pytest.raises(ValidationError, match="changed more than once"):
+        CanonicalizationDecision.model_validate({**answer, "occurrence_changes": [change, change]})
+    with pytest.raises(ValidationError, match="ADD requires no target event and no changes"):
+        CanonicalizationDecision.model_validate({**answer, "action": "ADD"})
+    assert "add_event" not in CanonicalizationDecision.model_fields
 
 
 def test_model_time_schema_change_preserves_stored_plan_version() -> None:

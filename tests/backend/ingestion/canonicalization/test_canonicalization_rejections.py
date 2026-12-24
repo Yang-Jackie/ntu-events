@@ -8,11 +8,9 @@ from ingestion.contracts import (
     CanonicalOccurrenceChange,
     CanonicalOrganizerChange,
     CanonicalOrganizerValue,
-    CanonicalRegistrationChange,
     ObjectOperation,
     OccurrenceField,
     OrganizerField,
-    RegistrationField,
 )
 from ingestion.models import CandidateStatus, CanonicalizationPlan
 from organizers.models import Organizer
@@ -61,42 +59,20 @@ def reject_without_writes(event, candidate, proposal, expected_code):
 
 
 @pytest.mark.parametrize("kind", ["occurrence", "organizer", "registration"])
-@pytest.mark.parametrize("operation", [ObjectOperation.ADD, ObjectOperation.UPDATE])
-def test_null_object_value_rejects_plan_and_preserves_event(kind, operation):
+@pytest.mark.parametrize(("operation", "field"), [("ADD", None), ("UPDATE", "LABEL")])
+def test_null_object_value_rejects_plan_and_preserves_event(kind, operation, field):
     event, candidate, proposal = setup_update()
-    adding = operation == ObjectOperation.ADD
-    if kind == "occurrence":
-        proposal.occurrence_changes = [
-            CanonicalOccurrenceChange(
-                operation=operation,
-                id=None if adding else event.occurrences.get().pk,
-                changed_fields=[] if adding else [OccurrenceField.SEQUENCE],
-                value=None,
-            )
-        ]
-    elif kind == "organizer":
-        organizer = Organizer.objects.create(
-            name="Test organizer", normalized_name="test organizer"
-        )
-        owned = EventOrganizer.objects.create(event=event, organizer=organizer)
-        proposal.organizer_changes = [
-            CanonicalOrganizerChange(
-                operation=operation,
-                id=None if adding else owned.pk,
-                changed_fields=[] if adding else [OrganizerField.ROLE],
-                value=None,
-            )
-        ]
-    else:
-        proposal.registration_changes = [
-            CanonicalRegistrationChange(
-                operation=operation,
-                id=None if adding else 999999,
-                changed_fields=[] if adding else [RegistrationField.NAME],
-                value=None,
-            )
-        ]
-    reject_without_writes(event, candidate, proposal, f"{operation.value}_OBJECT_INVALID")
+    fields = {"organizer": "ROLE", "registration": "NAME"}
+    decision = proposal.model_dump(mode="json")
+    decision[f"{kind}_changes"] = [
+        {
+            "operation": operation,
+            "id": field and event.occurrences.get().pk,
+            "changed_fields": [fields.get(kind, field)] if field else [],
+            "value": None,
+        }
+    ]
+    reject_without_writes(event, candidate, decision, "PROPOSAL_SCHEMA_INVALID")
 
 
 def test_completed_occurrence_survives_unrelated_update():

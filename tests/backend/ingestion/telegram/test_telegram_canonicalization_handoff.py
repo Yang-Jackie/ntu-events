@@ -8,6 +8,8 @@ from events.models import Event
 from ingestion.candidates.service import update_event_candidate
 from ingestion.canonicalization.worker import CanonicalizationWorkerRuntime
 from ingestion.contracts import (
+    CanonicalizationAction,
+    CanonicalizationDecision,
     CanonicalOccurrenceChange,
     CanonicalRegistrationValue,
     ObjectOperation,
@@ -30,6 +32,7 @@ from sources.models import SourceRepresentation
 
 from tests.backend.ingestion.canonicalization.canonicalization_test_support import (
     complete_payload,
+    empty_occurrence_value,
     make_candidate,
     update_description_proposal,
 )
@@ -46,7 +49,7 @@ from .telegram_job_test_support import (
 pytestmark = pytest.mark.django_db
 
 
-def test_malformed_object_proposal_is_rejected_and_worker_advances(tmp_path):
+def test_proposal_for_an_unknown_session_is_rejected_and_worker_advances(tmp_path):
     source = make_source()
     enqueue = enqueue_sources([source], trigger=IngestionTrigger.COMMAND)
     job = claim_job(enqueue.jobs[0].pk, "ingestion-worker")
@@ -62,9 +65,9 @@ def test_malformed_object_proposal_is_rejected_and_worker_advances(tmp_path):
     proposal.occurrence_changes = [
         CanonicalOccurrenceChange(
             operation=ObjectOperation.UPDATE,
-            id=event.occurrences.get().pk,
-            changed_fields=[OccurrenceField.SEQUENCE],
-            value=None,
+            id=event.occurrences.get().pk + 1000,
+            changed_fields=[OccurrenceField.LABEL],
+            value=empty_occurrence_value(label="Unknown session"),
         )
     ]
     original_decide = models.decide
@@ -78,6 +81,46 @@ def test_malformed_object_proposal_is_rejected_and_worker_advances(tmp_path):
     following = runtime.run_next_candidate()
     assert following.canonicalization_plan.status == "APPLIED"
     assert runtime.run_next_candidate() is None
+
+
+def test_new_event_chosen_by_the_model_is_built_from_the_candidate(tmp_path) -> None:
+    source = make_source()
+    enqueue = enqueue_sources([source], trigger=IngestionTrigger.COMMAND)
+    job = claim_job(enqueue.jobs[0].pk, "ingestion-worker")
+    models = FakeModels()
+    storage = LocalRawContentStorage(tmp_path)
+    TelegramTextPipeline(
+        fetcher=FakeFetcher(fixture_messages()[:2]), models=models, storage=storage
+    ).execute(job)
+    runtime = CanonicalizationWorkerRuntime(decision_provider=models, storage=storage)
+    first = runtime.run_next_candidate().canonicalization_plan.target_event
+    reasoning = "The post announces a separate edition."
+    models.decide = Mock(
+        return_value=models._result(
+            CanonicalizationDecision(
+                action=CanonicalizationAction.ADD,
+                target_event_id=None,
+                reasoning=reasoning,
+                event_changes=[],
+                classification_changes=[],
+                organizer_changes=[],
+                occurrence_changes=[],
+                registration_changes=[],
+            )
+        )
+    )
+
+    candidate = runtime.run_next_candidate()
+
+    plan = candidate.canonicalization_plan
+    assert plan.status == "APPLIED", plan.validation_issues
+    assert (plan.action, plan.model_invocation.status) == ("ADD", "SUCCEEDED")
+    assert plan.generated_proposal["reasoning"] == reasoning
+    assert plan.target_event != first
+    payload = candidate.effective_payload
+    assert plan.target_event.title == payload["title"]
+    assert plan.target_event.description == (payload["description"] or "")
+    assert plan.target_event.occurrences.count() == len(payload["occurrences"])
 
 
 def test_canonicalization_worker_processes_ready_candidates_after_ingestion(tmp_path) -> None:

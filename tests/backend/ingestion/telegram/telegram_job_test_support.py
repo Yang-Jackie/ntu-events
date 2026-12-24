@@ -9,7 +9,7 @@ from ingestion.contracts import (
     AttendanceMode,
     CandidateOccurrence,
     CanonicalizationAction,
-    CanonicalizationProposal,
+    CanonicalizationDecision,
     EventCandidatePayload,
     TimePrecision,
 )
@@ -131,14 +131,13 @@ class FakeModels:
             raw_response=b"{}",
         )
 
-    def decide(self, context: dict) -> ModelResult[CanonicalizationProposal]:
+    def decide(self, context: dict) -> ModelResult[CanonicalizationDecision]:
         self.canonicalization_contexts.append(context)
         return self._result(
-            CanonicalizationProposal(
+            CanonicalizationDecision(
                 action=CanonicalizationAction.LINK_ONLY,
                 target_event_id=context["possible_matches"][0]["event_id"],
                 reasoning="The edited source representation describes the same event.",
-                add_event=None,
                 event_changes=[],
                 classification_changes=[],
                 organizer_changes=[],
@@ -223,7 +222,7 @@ class StructuralOutputFails(FakeModels):
 
 
 class ConcurrentEventEditModels(FakeModels):
-    def decide(self, context: dict) -> ModelResult[CanonicalizationProposal]:
+    def decide(self, context: dict) -> ModelResult[CanonicalizationDecision]:
         event = Event.objects.get(pk=context["possible_matches"][0]["event_id"])
         event.description = "Owner edit made while the model was deciding."
         event.save(update_fields=("description", "updated_at"))

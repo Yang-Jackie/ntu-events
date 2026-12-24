@@ -40,7 +40,6 @@ def validate_proposal(
     proposal: CanonicalizationProposal | dict[str, Any],
     *,
     matches: list[CandidateMatch] | None = None,
-    check_registry_links: bool = True,
 ) -> list[dict[str, Any]]:
     try:
         proposal = CanonicalizationProposal.model_validate(proposal)
@@ -84,27 +83,24 @@ def validate_proposal(
             )
 
     if proposal.action == CanonicalizationAction.ADD and proposal.add_event is not None:
-        _validate_add_event(proposal.add_event, issues, check_registry_links=check_registry_links)
+        _validate_add_event(proposal.add_event, issues)
     elif target is not None and proposal.action == CanonicalizationAction.UPDATE:
-        _validate_update(target, proposal, issues, check_registry_links=check_registry_links)
+        _validate_update(target, proposal, issues)
     return issues
 
 
-def _validate_add_event(
-    value: CanonicalEventCreate, issues: list[dict[str, Any]], *, check_registry_links: bool
-) -> None:
+def _validate_add_event(value: CanonicalEventCreate, issues: list[dict[str, Any]]) -> None:
     references.validate_catalogs(
         value.formats, value.topics, value.purposes, value.audiences, issues
     )
-    if check_registry_links:
-        references.validate_organizer_ids([item.organizer_id for item in value.organizers], issues)
-        references.validate_venue_ids(
-            [venue_id for item in value.occurrences for venue_id in (item.venue_ids or [])],
-            issues,
-        )
-        validate_organizer_values(
-            [item.model_dump() for item in value.organizers], "add_event.organizers", issues
-        )
+    references.validate_organizer_ids([item.organizer_id for item in value.organizers], issues)
+    references.validate_venue_ids(
+        [venue_id for item in value.occurrences for venue_id in (item.venue_ids or [])],
+        issues,
+    )
+    validate_organizer_values(
+        [item.model_dump() for item in value.organizers], "add_event.organizers", issues
+    )
     if sum(1 for item in value.organizers if item.is_primary) > 1:
         issues.append(
             _hard_issue(
@@ -156,8 +152,6 @@ def _validate_update(
     event: Event,
     proposal: CanonicalizationProposal,
     issues: list[dict[str, Any]],
-    *,
-    check_registry_links: bool,
 ) -> None:
     objects.unique_change_fields(proposal.event_changes, "event_changes", issues)
     title_change = next(
@@ -209,13 +203,6 @@ def _validate_update(
         issues,
     )
 
-    shape_issue_count = len(issues)
-    objects.validate_object_changes(proposal.organizer_changes, "organizer_changes", issues)
-    objects.validate_object_changes(proposal.occurrence_changes, "occurrence_changes", issues)
-    objects.validate_object_changes(proposal.registration_changes, "registration_changes", issues)
-    if len(issues) != shape_issue_count:
-        return
-
     organizer_ids = [
         item.value.organizer_id
         for item in proposal.organizer_changes
@@ -225,27 +212,25 @@ def _validate_update(
             or OrganizerField.ORGANIZER_ID in item.changed_fields
         )
     ]
-    if check_registry_links:
-        references.validate_organizer_ids(organizer_ids, issues)
+    references.validate_organizer_ids(organizer_ids, issues)
     ownership_issue_count = len(issues)
     references.validate_owned_ids(event, proposal, issues)
     if len(issues) != ownership_issue_count:
         return
-    if check_registry_links:
-        references.validate_venue_ids(
-            [
-                venue_id
-                for change in proposal.occurrence_changes
-                if change.value is not None
-                and change.value.venue_ids is not None
-                and (
-                    change.operation == ObjectOperation.ADD
-                    or OccurrenceField.VENUE_IDS in change.changed_fields
-                )
-                for venue_id in change.value.venue_ids
-            ],
-            issues,
-        )
+    references.validate_venue_ids(
+        [
+            venue_id
+            for change in proposal.occurrence_changes
+            if change.value is not None
+            and change.value.venue_ids is not None
+            and (
+                change.operation == ObjectOperation.ADD
+                or OccurrenceField.VENUE_IDS in change.changed_fields
+            )
+            for venue_id in change.value.venue_ids
+        ],
+        issues,
+    )
     added_refs = {
         item.value.client_ref
         for item in proposal.occurrence_changes
@@ -304,9 +289,7 @@ def _validate_update(
                 added_occurrence_refs={value for value in added_refs if value},
             )
     validate_final_occurrence_sequences(event, proposal.occurrence_changes, issues)
-    validate_final_organizers(
-        event, proposal.organizer_changes, issues, check_registry_links=check_registry_links
-    )
+    validate_final_organizers(event, proposal.organizer_changes, issues)
 
 
 def _resulting_schema_issues(error: PydanticValidationError, path: str) -> list[dict[str, Any]]:

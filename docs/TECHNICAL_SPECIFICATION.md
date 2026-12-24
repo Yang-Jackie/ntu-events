@@ -348,13 +348,13 @@ Unlinked entries have a null ID and contribute no organizer signal to matching.
 
 ### Model-led attribution for drafts
 
-Automatic ADD and model-assisted ADD create drafts. Automatic UPDATE uses this
-policy when the matched Event is DRAFT.
+ADD plans create drafts. Automatic UPDATE uses this policy when the matched
+Event is DRAFT.
 
 - Extraction uses the source and registry to select venue and organizer IDs
-  and preserve the source wording. ADD without a match uses those selections.
-  For matched Events, reconciliation uses the candidate, original source, and
-  current Event to select or revise the IDs. An eligible ID can be applied when
+  and preserve the source wording. Every ADD uses those selections. For an
+  UPDATE, reconciliation uses the candidate, original source, and current Event
+  to select or revise the IDs. An eligible ID can be applied when
   the context supports it, even if the wording differs from a registry alias.
 - The model decides whether the source explicitly corrects an organizer
   attribution. It can remove the outgoing organizer without a replacement,
@@ -415,7 +415,8 @@ errors leave the candidate READY and terminate the process visibly. Model-output
 and structured-output validation failures are retried up to three total model
 attempts per candidate, with each attempt persisted separately. This includes an
 answer whose object changes are incomplete, such as an UPDATE that names changed
-fields without their new values. Exhausting that
+fields without their new values. An attempt that fails the output schema keeps
+its error but not the raw answer. Exhausting that
 bound creates a review-required plan and lets the serial queue continue.
 
 Each extracted candidate also records whether it is an event announcement,
@@ -462,7 +463,9 @@ follow-ups. When matches exist, the reconciliation model receives the
 candidate payload, raw source document, current catalog, and complete snapshots
 of up to five possible Events. It must choose exactly one ADD, UPDATE, or
 LINK_ONLY action against at most one Event. Multiple matches are alternatives,
-never several mutation targets.
+never several mutation targets. For ADD the model returns only the choice and its
+reasoning: the backend builds every new Event from the candidate, with or without
+matches.
 
 Each possible Event also carries its post history: every post already linked to
 it, from oldest to newest by publication time, with its text and links. The
@@ -474,7 +477,7 @@ post supports, and lets the later publication win a conflict. An older post may
 add missing details but not replace newer facts. Matching does not use the
 history.
 
-The automatic ADD copies the candidate's description and notes. Reconciliation
+An ADD copies the candidate's description and notes. Reconciliation
 changes the description only when new evidence changes what the Event is or what
 attendees get, and then rewrites it whole instead of appending. It rewrites
 notes to the current state when a new notice arrives, without dates, and clears
@@ -499,9 +502,8 @@ flag whose path refers to the unchanged generated proposal. The rest of the
 plan proceeds; an UPDATE left without changes becomes LINK_ONLY. Changes to
 existing occurrences and owner repairs to a plan still require valid dates.
 
-For a new Event, whether automatic or written by the model, the backend next
-leaves out values that canonical storage cannot hold, so one of them does not
-reject the Event. An all-day or date-only occurrence loses its times, and an end
+For a new Event, the backend next leaves out values that canonical storage
+cannot hold, so one of them does not reject the Event. An all-day or date-only occurrence loses its times, and an end
 time without a start time or end date is dropped. Invalid links and registration
 times without a date are cleared, and a registration left empty is removed. Only
 active classification codes are kept. Each kind with omitted codes, such as a
@@ -511,9 +513,8 @@ proposal keeps the original values.
 
 Occurrences added by an UPDATE follow the same occurrence rules. When an UPDATE
 gives times to an existing occurrence that is all-day and stays all-day, the
-backend ignores those times, applies the rest, and records an
-`ALL_DAY_OCCURRENCE_TIMES_OMITTED` domain flag with the ignored values. Other
-invalid changes to existing occurrences still reject the plan.
+backend ignores those times and applies the rest. Other invalid changes to
+existing occurrences still reject the plan.
 
 The backend then fills in omitted sequence numbers on newly added occurrences.
 For a new Event it assigns free numbers starting at 1 in proposal order. When

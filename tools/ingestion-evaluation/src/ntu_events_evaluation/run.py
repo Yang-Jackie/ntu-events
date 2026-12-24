@@ -209,6 +209,8 @@ def extract_batch(cases, models, gateway, configuration, repetition, first_ok=No
 
 
 def canonical_case(case, provider, gateway, configuration, repetition):
+    from ingestion.canonicalization.decisions.projection import proposal_from_decision
+    from ingestion.contracts import EventCandidatePayload
     from ingestion.model_outputs import ModelOutputError
 
     result, error = None, None
@@ -233,8 +235,12 @@ def canonical_case(case, provider, gateway, configuration, repetition):
         "error_type": type(error).__name__ if result is None and error else None,
     }
     if result:
-        proposal = result.parsed.model_dump(mode="json")
-        applied = replay.replay(case, result.parsed, database=DATABASE)
+        payload = EventCandidatePayload.model_validate(
+            case["context"]["event_candidate"]["effective_payload"]
+        )
+        completed = proposal_from_decision(result.parsed, payload)
+        proposal = completed.model_dump(mode="json")
+        applied = replay.replay(case, completed, database=DATABASE)
         row.update(
             {
                 "proposal": proposal,
@@ -268,7 +274,7 @@ def main(execute, *, directory: Path, database: str, budget_usd: float = 2.0):
     ledger = support.Budget(budget_usd)
     replay.require_isolation(database)
     from ingestion.canonicalization.decisions.provider import OpenAICanonicalizationDecisionProvider
-    from ingestion.contracts import CanonicalizationProposal
+    from ingestion.contracts import CanonicalizationDecision
     from ingestion.pipelines.telegram.contracts import ExtractionBatch
     from ingestion.pipelines.telegram.model_client import OpenAITelegramModels
 
@@ -307,7 +313,7 @@ def main(execute, *, directory: Path, database: str, budget_usd: float = 2.0):
         "canonicalization_prompt_sha256": support.sha256(CANONICALIZATION_PROMPT + policy),
         "schema_sha256": {
             "extraction": support.sha256(type_to_text_format_param(ExtractionBatch)),
-            "canonicalization": support.sha256(type_to_text_format_param(CanonicalizationProposal)),
+            "canonicalization": support.sha256(type_to_text_format_param(CanonicalizationDecision)),
         },
         "complete": False,
     }

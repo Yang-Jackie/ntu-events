@@ -89,8 +89,6 @@ def create_plan(
     frozen_match_snapshot: list[dict[str, Any]],
     model_invocation_id: int | None = None,
     target_snapshot_hashes: dict[int, str] | None = None,
-    domain_flags: list[dict[str, Any]] | None = None,
-    grounding_flags: list[dict[str, Any]] | None = None,
     raw_document: dict[str, Any] | None = None,
 ) -> CanonicalizationPlan:
     """Persist the sole plan and freeze the locked candidate; never apply it."""
@@ -124,8 +122,6 @@ def create_plan(
             validation_issues=invalid_decision_issues,
             match_snapshot=frozen_match_snapshot,
             model_invocation_id=model_invocation_id,
-            domain_flags=domain_flags or [],
-            grounding_flags=grounding_flags or [],
         )
     else:
         target = (
@@ -143,12 +139,8 @@ def create_plan(
             if effective_decision.add_event is not None:
                 omission_flags += tidy_new_event(effective_decision.add_event)
             elif target is not None:
-                omission_flags += tidy_occurrence_changes(effective_decision, target)
-            link_only_if_unchanged(effective_decision)
+                tidy_occurrence_changes(effective_decision, target)
             assign_missing_occurrence_sequences(effective_decision, target)
-            hard_issues = validate_proposal(
-                candidate, effective_decision, matches=matches, check_registry_links=False
-            )
             location_flags = check_proposal_locations(
                 effective_decision, draft=draft, source_text=source_text
             )
@@ -181,9 +173,7 @@ def create_plan(
                             )
                         )
             link_only_if_unchanged(effective_decision)
-            for issue in validate_proposal(candidate, effective_decision, matches=matches):
-                if issue not in hard_issues:
-                    hard_issues.append(issue)
+            hard_issues = validate_proposal(candidate, effective_decision, matches=matches)
         log_event("canonicalization.proposal_validated", issue_count=len(hard_issues))
         generated = parsed_decision.model_dump(mode="json")
         target_snapshot_hash = ""
@@ -207,11 +197,10 @@ def create_plan(
             generated_proposal=generated,
             effective_proposal=effective_decision.model_dump(mode="json"),
             validation_issues=hard_issues,
-            domain_flags=(domain_flags or []) + omission_flags,
-            grounding_flags=(grounding_flags or [])
-            + location_flags
-            + organizer_flags
-            + synthesis_flags(payload, parsed_decision),
+            domain_flags=omission_flags,
+            grounding_flags=(
+                location_flags + organizer_flags + synthesis_flags(payload, parsed_decision)
+            ),
         )
 
     candidate.status = CandidateStatus.PROCESSED

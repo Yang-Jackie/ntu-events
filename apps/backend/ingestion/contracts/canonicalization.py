@@ -17,7 +17,7 @@ from .common import (
 
 CANONICALIZATION_SCHEMA_VERSION = "canonicalization-plan-v4"
 # Model-facing constraints can evolve without changing the stored proposal version.
-CANONICALIZATION_OUTPUT_SCHEMA_VERSION = "canonicalization-output-v8"
+CANONICALIZATION_OUTPUT_SCHEMA_VERSION = "canonicalization-output-v9"
 
 
 class CanonicalOccurrenceStatus(StrEnum):
@@ -131,6 +131,28 @@ class CanonicalClassificationChange(StrictModel):
         return self
 
 
+class CanonicalObjectChange(StrictModel):
+    operation: ObjectOperation
+    id: int | None
+
+    @model_validator(mode="after")
+    def validate_shape(self) -> CanonicalObjectChange:
+        has_value = self.value is not None
+        if self.operation == ObjectOperation.ADD and (self.id is not None or not has_value):
+            raise ValueError("ADD requires id null and a value")
+        if self.operation == ObjectOperation.UPDATE and (
+            self.id is None or not has_value or not self.changed_fields
+        ):
+            raise ValueError("UPDATE requires an ID, value, and changed fields")
+        if self.operation == ObjectOperation.REMOVE and (
+            self.id is None or has_value or self.changed_fields
+        ):
+            raise ValueError("REMOVE requires an ID and no value or changed fields")
+        if len(self.changed_fields) != len(set(self.changed_fields)):
+            raise ValueError("A field is changed more than once")
+        return self
+
+
 class CanonicalOrganizerValue(StrictModel):
     organizer_id: int | None
     role: str | None
@@ -140,9 +162,7 @@ class CanonicalOrganizerValue(StrictModel):
     source_excerpt: str | None = Field(default=None, max_length=1000)
 
 
-class CanonicalOrganizerChange(StrictModel):
-    operation: ObjectOperation
-    id: int | None
+class CanonicalOrganizerChange(CanonicalObjectChange):
     changed_fields: list[OrganizerField]
     value: CanonicalOrganizerValue | None
     source_excerpt: str | None = Field(default=None, max_length=1000)
@@ -166,9 +186,7 @@ class CanonicalOccurrenceValue(StrictModel):
     venue_source_excerpt: str | None = Field(default=None, max_length=1000)
 
 
-class CanonicalOccurrenceChange(StrictModel):
-    operation: ObjectOperation
-    id: int | None
+class CanonicalOccurrenceChange(CanonicalObjectChange):
     changed_fields: list[OccurrenceField]
     value: CanonicalOccurrenceValue | None
 
@@ -186,9 +204,7 @@ class CanonicalRegistrationValue(StrictModel):
     instructions: str | None
 
 
-class CanonicalRegistrationChange(StrictModel):
-    operation: ObjectOperation
-    id: int | None
+class CanonicalRegistrationChange(CanonicalObjectChange):
     changed_fields: list[RegistrationField]
     value: CanonicalRegistrationValue | None
 
@@ -208,12 +224,15 @@ class CanonicalEventCreate(StrictModel):
     registrations: list[CanonicalRegistrationValue]
 
 
-class CanonicalizationProposal(StrictModel):
-    schema_version: Literal["canonicalization-plan-v4"] = CANONICALIZATION_SCHEMA_VERSION
+class CanonicalizationDecision(StrictModel):
+    """The reconciliation model's answer.
+
+    ADD carries no Event content: the backend builds every new Event from the candidate.
+    """
+
     action: CanonicalizationAction
     target_event_id: int | None
     reasoning: str
-    add_event: CanonicalEventCreate | None
     event_changes: list[CanonicalEventFieldChange]
     classification_changes: list[CanonicalClassificationChange]
     organizer_changes: list[CanonicalOrganizerChange]
@@ -221,7 +240,7 @@ class CanonicalizationProposal(StrictModel):
     registration_changes: list[CanonicalRegistrationChange]
 
     @model_validator(mode="after")
-    def validate_action_shape(self) -> CanonicalizationProposal:
+    def validate_action_shape(self) -> CanonicalizationDecision:
         changes = (
             self.event_changes
             or self.classification_changes
@@ -230,12 +249,32 @@ class CanonicalizationProposal(StrictModel):
             or self.registration_changes
         )
         if self.action == CanonicalizationAction.ADD:
-            if self.target_event_id is not None or self.add_event is None or changes:
-                raise ValueError("ADD requires add_event only and no target event")
+            if self.target_event_id is not None or changes:
+                raise ValueError("ADD requires no target event and no changes")
         elif self.action == CanonicalizationAction.UPDATE:
-            if self.target_event_id is None or self.add_event is not None or not changes:
+            if self.target_event_id is None or not changes:
                 raise ValueError("UPDATE requires a target and at least one change")
-        elif self.action == CanonicalizationAction.LINK_ONLY:
-            if self.target_event_id is None or self.add_event is not None or changes:
-                raise ValueError("LINK_ONLY requires a target and no changes")
+        elif self.target_event_id is None or changes:
+            raise ValueError("LINK_ONLY requires a target and no changes")
+        return self
+
+    @model_validator(mode="after")
+    def validate_unique_objects(self) -> CanonicalizationDecision:
+        for changes in (self.organizer_changes, self.occurrence_changes, self.registration_changes):
+            ids = [change.id for change in changes if change.id is not None]
+            if len(ids) != len(set(ids)):
+                raise ValueError("An object is changed more than once")
+        return self
+
+
+class CanonicalizationProposal(CanonicalizationDecision):
+    """The complete change a plan stores, including the content of a new Event."""
+
+    schema_version: Literal["canonicalization-plan-v4"] = CANONICALIZATION_SCHEMA_VERSION
+    add_event: CanonicalEventCreate | None
+
+    @model_validator(mode="after")
+    def validate_add_event(self) -> CanonicalizationProposal:
+        if (self.add_event is not None) != (self.action == CanonicalizationAction.ADD):
+            raise ValueError("add_event is required for ADD and not allowed otherwise")
         return self

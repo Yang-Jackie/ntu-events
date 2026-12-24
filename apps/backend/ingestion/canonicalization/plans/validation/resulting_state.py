@@ -80,7 +80,7 @@ def validate_final_occurrence_sequences(event, changes, issues) -> None:
         )
 
 
-def validate_final_organizers(event, changes, issues, *, check_registry_links) -> None:
+def validate_final_organizers(event, changes, issues) -> None:
     values = {
         item.pk: {
             "organizer_id": item.organizer_id,
@@ -95,8 +95,6 @@ def validate_final_organizers(event, changes, issues, *, check_registry_links) -
     for change in changes:
         if change.operation == ObjectOperation.REMOVE:
             values.pop(change.id, None)
-        elif change.value is None:
-            continue
         elif change.operation == ObjectOperation.ADD:
             values[next_temporary_id] = change.value.model_dump()
             next_temporary_id -= 1
@@ -110,8 +108,7 @@ def validate_final_organizers(event, changes, issues, *, check_registry_links) -
         validate_small_integer(
             item["position"], "organizer_changes", "ORGANIZER_POSITION_INVALID", issues
         )
-    if check_registry_links:
-        validate_organizer_values(values.values(), "organizer_changes", issues)
+    validate_organizer_values(values.values(), "organizer_changes", issues)
     if sum(1 for item in values.values() if item["is_primary"]) > 1:
         issues.append(
             _hard_issue(

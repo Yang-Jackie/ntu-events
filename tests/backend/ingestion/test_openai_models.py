@@ -15,10 +15,7 @@ from ingestion.canonicalization.worker import CanonicalizationWorkerRuntime
 from ingestion.contracts import (
     CANONICALIZATION_OUTPUT_SCHEMA_VERSION,
     CanonicalizationAction,
-    CanonicalizationProposal,
-    CanonicalOccurrenceChange,
-    ObjectOperation,
-    OccurrenceField,
+    CanonicalizationDecision,
 )
 from ingestion.errors import ModelTimeoutError
 from ingestion.model_outputs import ModelOutputError, prompt_cache_key
@@ -134,11 +131,10 @@ def test_model_calls_send_verbosity_inside_text_configuration(monkeypatch, effor
 
 @pytest.mark.parametrize("efforts", [{}, {"reasoning_effort": "high"}])
 def test_canonicalization_decision_provider_is_source_neutral(monkeypatch, efforts) -> None:
-    proposal = CanonicalizationProposal(
+    proposal = CanonicalizationDecision(
         action=CanonicalizationAction.LINK_ONLY,
         target_event_id=42,
         reasoning="Same event; no canonical change.",
-        add_event=None,
         event_changes=[],
         classification_changes=[],
         organizer_changes=[],
@@ -161,6 +157,7 @@ def test_canonicalization_decision_provider_is_source_neutral(monkeypatch, effor
     assert result.parsed == proposal
     call = parse.call_args
     assert call.kwargs["model"] == "gpt-5-mini"
+    assert call.kwargs["text_format"] is CanonicalizationDecision
     assert call.kwargs["reasoning"] == {"effort": efforts.get("reasoning_effort", "medium")}
     assert call.kwargs["text"] == {"verbosity": "low"}
     system_prompt = call.kwargs["input"][0]["content"]
@@ -182,39 +179,6 @@ def test_canonicalization_decision_provider_is_source_neutral(monkeypatch, effor
         schema_version=CANONICALIZATION_OUTPUT_SCHEMA_VERSION,
         reference_data_hash=candidate_reference_data_hash(catalog),
     )
-
-
-def test_canonicalization_provider_reports_an_update_without_values_as_an_output_error(
-    monkeypatch,
-) -> None:
-    proposal = CanonicalizationProposal(
-        action=CanonicalizationAction.UPDATE,
-        target_event_id=42,
-        reasoning="The location changed.",
-        add_event=None,
-        event_changes=[],
-        classification_changes=[],
-        organizer_changes=[],
-        occurrence_changes=[
-            CanonicalOccurrenceChange(
-                operation=ObjectOperation.UPDATE,
-                id=7,
-                changed_fields=[OccurrenceField.RAW_LOCATION_TEXT],
-                value=None,
-            )
-        ],
-        registration_changes=[],
-    )
-    client = SimpleNamespace(
-        responses=SimpleNamespace(parse=Mock(return_value=_response(proposal)))
-    )
-    monkeypatch.setattr(
-        "ingestion.canonicalization.decisions.provider.OpenAI", Mock(return_value=client)
-    )
-    provider = OpenAICanonicalizationDecisionProvider(model_name="gpt-5-mini")
-
-    with pytest.raises(ModelOutputError, match=r"occurrence_changes\.0: UPDATE requires"):
-        provider.decide({"possible_matches": [], "catalog": {}})
 
 
 @pytest.mark.parametrize(

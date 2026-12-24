@@ -20,8 +20,8 @@ def omit_undated_occurrence_additions(proposal) -> list[dict[str, Any]]:
     kept: set[str | None] = set()
 
     def keep_occurrence(path: str, value) -> bool:
-        if value is None or value.start_date is not None:
-            kept.add(value and value.client_ref)
+        if value.start_date is not None:
+            kept.add(value.client_ref)
             return True
         omitted.add(value.client_ref)
         flags.append(
@@ -89,8 +89,6 @@ def resulting_occurrence_sequences(event, changes) -> list[int | None]:
     for change in changes:
         if change.operation == ObjectOperation.REMOVE:
             existing.pop(change.id, None)
-        elif change.value is None:
-            continue  # Operation-shape validation handles missing values.
         elif change.operation == ObjectOperation.ADD:
             additions.append(change.value.sequence)
         elif OccurrenceField.SEQUENCE in change.changed_fields:
@@ -107,7 +105,7 @@ def assign_missing_occurrence_sequences(proposal, target) -> None:
         occurrences = [
             change.value
             for change in proposal.occurrence_changes
-            if change.operation == ObjectOperation.ADD and change.value is not None
+            if change.operation == ObjectOperation.ADD
         ]
         if all(item.sequence is not None for item in occurrences):
             return

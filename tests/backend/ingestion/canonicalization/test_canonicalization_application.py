@@ -14,6 +14,8 @@ from ingestion.canonicalization.workflow import canonicalize_candidate
 from ingestion.contracts import (
     AttendanceMode,
     CandidateControlledValues,
+    CandidateOccurrence,
+    CandidateRegistration,
     CanonicalClassificationChange,
     CanonicalEventCreate,
     CanonicalEventFieldChange,
@@ -327,6 +329,28 @@ def test_reconciliation_add_keeps_dated_sessions_and_flags_undated_ones() -> Non
     ]
 
 
+def test_automatic_add_flags_an_undated_session_and_its_registration() -> None:
+    payload = complete_payload()
+    payload.occurrences.append(CandidateOccurrence(local_ref="later", label="Later session"))
+    payload.registrations = [
+        CandidateRegistration(
+            scope=RegistrationScope.OCCURRENCE, occurrence_ref="later", name="Later sign-up"
+        )
+    ]
+
+    review = canonicalize_new_candidate(make_candidate(payload))
+
+    plan = review.canonicalization_plan
+    assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.validation_issues
+    assert plan.model_invocation is None
+    assert list(plan.target_event.occurrences.values_list("sequence", flat=True)) == [1]
+    assert not plan.target_event.registrations.exists()
+    assert [(flag["code"], flag["path"]) for flag in plan.domain_flags] == [
+        ("UNDATED_OCCURRENCE_OMITTED", "add_event.occurrences.1"),
+        ("UNDATED_OCCURRENCE_REGISTRATION_OMITTED", "add_event.registrations.0"),
+    ]
+
+
 def test_automatic_add_keeps_description_and_notes_separate() -> None:
     payload = complete_payload()
     payload.notes = "Doors open at 18:30; enter through the back door."
@@ -517,18 +541,9 @@ def test_update_ignores_times_for_an_all_day_session_and_applies_the_rest() -> N
     )
     second_day = event.occurrences.get(label="Second day")
     assert (second_day.is_all_day, second_day.start_time) == (True, None)
-    assert plan.domain_flags == [
-        {
-            "code": "ALL_DAY_OCCURRENCE_TIMES_OMITTED",
-            "path": "occurrence_changes",
-            "message": "Times proposed for an all-day occurrence were left out.",
-            "occurrence_id": occurrence.pk,
-            "start_time": "09:00:00",
-        }
-    ]
 
 
-def test_update_with_only_all_day_times_becomes_a_flagged_link() -> None:
+def test_update_with_only_all_day_times_becomes_a_link() -> None:
     event = all_day_event()
     candidate = make_candidate(complete_payload(), identity="follow-up")
     proposal = update_description_proposal(event.pk, "unused")
@@ -541,7 +556,6 @@ def test_update_with_only_all_day_times_becomes_a_flagged_link() -> None:
 
     assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.validation_issues
     assert plan.action == CanonicalizationAction.LINK_ONLY
-    assert plan.domain_flags[0]["code"] == "ALL_DAY_OCCURRENCE_TIMES_OMITTED"
 
 
 def test_update_can_turn_an_all_day_session_into_a_timed_one() -> None:

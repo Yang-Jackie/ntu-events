@@ -20,7 +20,10 @@ from ingestion.canonicalization.decisions.matching import (
     checked_candidate_ids,
     refresh_candidate_matches,
 )
-from ingestion.canonicalization.decisions.projection import automatic_add_proposal
+from ingestion.canonicalization.decisions.projection import (
+    automatic_add_proposal,
+    proposal_from_decision,
+)
 from ingestion.canonicalization.decisions.provider import (
     CANONICALIZATION_PROMPT_VERSION,
     CanonicalizationDecisionProvider,
@@ -196,7 +199,7 @@ def decide_candidate(
         log_event("canonicalization.output_retry", next_model_attempt=attempt_number + 1)
 
     return DecisionResult(
-        proposal=result.parsed if result else None,
+        proposal=proposal_from_decision(result.parsed, payload) if result else None,
         matches=matches,
         match_snapshot=match_snapshot,
         model_invocation_id=invocation.pk,

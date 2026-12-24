@@ -5,55 +5,8 @@ from typing import Any
 from django.db import connection
 
 from ingestion.canonicalization.plans.validation.issues import hard_issue
-from ingestion.contracts import ObjectOperation, RegistrationScope
+from ingestion.contracts import RegistrationScope
 from ingestion.http_urls import is_valid_http_url
-
-
-def validate_object_changes(changes, path: str, issues: list[dict[str, Any]]) -> None:
-    seen: set[int] = set()
-    for index, change in enumerate(changes):
-        if change.operation == ObjectOperation.ADD:
-            if change.id is not None or change.value is None:
-                issues.append(
-                    hard_issue(
-                        "ADD_OBJECT_INVALID", f"{path}.{index}", "ADD requires id null and a value."
-                    )
-                )
-        elif change.operation == ObjectOperation.UPDATE:
-            if change.id is None or change.value is None or not change.changed_fields:
-                issues.append(
-                    hard_issue(
-                        "UPDATE_OBJECT_INVALID",
-                        f"{path}.{index}",
-                        "UPDATE requires an ID, value, and changed fields.",
-                    )
-                )
-        elif change.id is None or change.value is not None or change.changed_fields:
-            issues.append(
-                hard_issue(
-                    "REMOVE_OBJECT_INVALID",
-                    f"{path}.{index}",
-                    "REMOVE requires an ID and no value or changed fields.",
-                )
-            )
-        if change.id is not None:
-            if change.id in seen:
-                issues.append(
-                    hard_issue(
-                        "OBJECT_CHANGE_DUPLICATE",
-                        f"{path}.{index}.id",
-                        "An object is changed more than once.",
-                    )
-                )
-            seen.add(change.id)
-        if len(change.changed_fields) != len(set(change.changed_fields)):
-            issues.append(
-                hard_issue(
-                    "FIELD_CHANGE_DUPLICATE",
-                    f"{path}.{index}.changed_fields",
-                    "A field is changed more than once.",
-                )
-            )
 
 
 def validate_occurrence_value(value, path, issues: list[dict[str, Any]], *, adding: bool) -> None:

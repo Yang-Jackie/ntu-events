@@ -34,8 +34,6 @@ def canonicalize_candidate(
     expected_version: int,
     decision: CanonicalizationProposal | dict[str, Any] | None = None,
     model_invocation_id: int | None = None,
-    domain_flags: list[dict[str, Any]] | None = None,
-    grounding_flags: list[dict[str, Any]] | None = None,
     apply_ready: bool = True,
     precomputed_matches: list[CandidateMatch] | None = None,
     match_snapshot: list[dict[str, Any]] | None = None,
@@ -73,8 +71,6 @@ def canonicalize_candidate(
             frozen_match_snapshot=prepared.match_snapshot,
             model_invocation_id=prepared.model_invocation_id,
             target_snapshot_hashes=prepared.target_snapshot_hashes,
-            domain_flags=domain_flags,
-            grounding_flags=grounding_flags,
             raw_document=raw_document,
         )
     if apply_ready and plan.status == CanonicalizationPlanStatus.READY:
