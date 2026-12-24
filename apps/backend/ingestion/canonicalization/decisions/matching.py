@@ -1,12 +1,13 @@
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
 from django.contrib.postgres.search import TrigramDistance, TrigramSimilarity
-from django.db.models import Q
+from django.db.models import Max, Q
+from django.db.models.functions import Coalesce
 from events.models import (
     Event,
     EventSourceLink,
@@ -23,12 +24,18 @@ from ingestion.http_urls import is_valid_http_url
 from ingestion.models import (
     CandidateMatch,
     EventCandidate,
+    ObservationType,
 )
 
 MATCH_THRESHOLD = 0.30
 TITLE_RETRIEVAL_LIMIT = 10
 STRUCTURED_RETRIEVAL_LIMIT = 50
 MAX_MATCHES = 5
+FOLLOW_UP_RECENT_LIMIT = 3
+FOLLOW_UP_RECENT_PERIOD = timedelta(days=14)
+# Posts often name an Event differently from its title ("Gala", "D&D"), which keeps the
+# score low. These reasons shortlist the Event anyway so the model can compare the posts.
+SHORTLIST_REASONS = {"SOURCE_OCCURRENCE_DATE_EXACT", "FOLLOW_UP_RECENT_SOURCE_EVENT"}
 MATCH_WEIGHTS = {
     "TITLE": 0.65,
     "REGISTRATION_URL": 0.15,
@@ -80,6 +87,10 @@ def refresh_candidate_matches(
     normalized_title = normalize_match_text(payload.title or "")
     source_representation_id = candidate.source_representation_id
     source_id = candidate.source_representation.source_id
+    follow_up_at = None
+    if candidate.observation_type == ObservationType.EVENT_FOLLOW_UP:
+        representation = candidate.source_representation
+        follow_up_at = representation.published_at or representation.first_seen_at
     retrieval_reasons = _retrieve_candidate_event_ids(
         normalized_title=normalized_title,
         source_representation_id=source_representation_id,
@@ -87,6 +98,8 @@ def refresh_candidate_matches(
         candidate_dates=candidate_dates,
         candidate_organizers=candidate_organizers,
         candidate_venues=candidate_venues,
+        source_id=source_id,
+        follow_up_at=follow_up_at,
     )
     if not retrieval_reasons:
         return []
@@ -182,7 +195,7 @@ def refresh_candidate_matches(
             ),
         ]
         weighted_contribution = sum(signal["contribution"] for signal in field_signals)
-        score = weighted_contribution
+        score = max(weighted_contribution, 0.0)
         signals = [
             {
                 "kind": "MATCH_SUMMARY",
@@ -198,7 +211,7 @@ def refresh_candidate_matches(
             },
             *field_signals,
         ]
-        if score >= MATCH_THRESHOLD:
+        if score >= MATCH_THRESHOLD or retrieval_reasons[event.pk] & SHORTLIST_REASONS:
             scored.append((score, event.pk, signals))
 
     scored.sort(key=lambda item: (-item[0], item[1]))
@@ -224,6 +237,8 @@ def _retrieve_candidate_event_ids(
     candidate_dates: set[date],
     candidate_organizers: set[int],
     candidate_venues: set[int],
+    source_id: int,
+    follow_up_at: datetime | None,
 ) -> dict[int, set[str]]:
     reasons: defaultdict[int, set[str]] = defaultdict(set)
 
@@ -265,6 +280,31 @@ def _retrieve_candidate_event_ids(
             .distinct()
             .values_list("pk", flat=True)[:STRUCTURED_RETRIEVAL_LIMIT],
             "OCCURRENCE_DATE_EXACT",
+        )
+        include(
+            Event.objects.filter(
+                occurrences__start_date__in=candidate_dates,
+                source_links__source_representation__source_id=source_id,
+            )
+            .order_by("pk")
+            .distinct()
+            .values_list("pk", flat=True)[:STRUCTURED_RETRIEVAL_LIMIT],
+            "SOURCE_OCCURRENCE_DATE_EXACT",
+        )
+    if follow_up_at is not None:
+        include(
+            EventSourceLink.objects.filter(source_representation__source_id=source_id)
+            .annotate(
+                posted_at=Coalesce(
+                    "source_representation__published_at", "source_representation__first_seen_at"
+                )
+            )
+            .filter(posted_at__range=(follow_up_at - FOLLOW_UP_RECENT_PERIOD, follow_up_at))
+            .values("event_id")
+            .annotate(latest_post_at=Max("posted_at"))
+            .order_by("-latest_post_at", "-event_id")
+            .values_list("event_id", flat=True)[:FOLLOW_UP_RECENT_LIMIT],
+            "FOLLOW_UP_RECENT_SOURCE_EVENT",
         )
     if candidate_organizers:
         include(

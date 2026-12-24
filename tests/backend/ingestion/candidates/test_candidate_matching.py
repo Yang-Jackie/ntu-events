@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -15,6 +15,7 @@ from ingestion.contracts import (
     CandidateOrganizer,
     CandidateRegistration,
     EventCandidatePayload,
+    ObservationType,
     RegistrationScope,
 )
 from ingestion.models import CandidateMatch, CanonicalizationPlanStatus
@@ -151,7 +152,72 @@ def test_only_the_five_highest_percentage_matches_are_stored() -> None:
     assert {Decimal(str(match.score)) for match in matches} == {Decimal("0.6500")}
 
 
-def test_non_identity_fields_cannot_qualify_a_match() -> None:
+def posted_event(title: str, posted_at: datetime, *, start_date: date | None = None) -> Event:
+    payload = EventCandidatePayload(title=title, description="An announced event.")
+    if start_date:
+        payload.occurrences = complete_payload().occurrences
+        payload.occurrences[0].start_date = start_date
+    candidate = make_candidate(payload, identity=title)
+    candidate.source_representation.published_at = posted_at
+    candidate.source_representation.save(update_fields=["published_at"])
+    return canonicalize_new_candidate(candidate).canonicalization_plan.target_event
+
+
+def test_same_channel_and_date_shortlists_an_event_with_a_different_name() -> None:
+    posted_at = datetime(2026, 10, 5, tzinfo=UTC)
+    gala = posted_event("The Crimson Crown", posted_at, start_date=date(2026, 10, 16))
+    posted_event("Robotics workshop", posted_at, start_date=date(2026, 10, 17))
+    payload = complete_payload()
+    payload.title = "Free keychains"
+    payload.occurrences[0].start_date = date(2026, 10, 16)
+    candidate = make_candidate(payload, identity="giveaway")
+
+    match = refresh_candidate_matches(candidate, payload)[0]
+
+    assert CandidateMatch.objects.get(event_candidate=candidate).event == gala
+    assert match.score < Decimal("0.3000")
+    assert "SOURCE_OCCURRENCE_DATE_EXACT" in match.signals[0]["retrieval_reasons"]
+
+
+def test_follow_up_sees_the_latest_events_of_its_channel_in_the_last_two_weeks() -> None:
+    now = datetime(2026, 10, 15, 10, tzinfo=UTC)
+    posted_event("Older than two weeks", now - timedelta(days=15))
+    posted_event("Fourth latest", now - timedelta(days=9))
+    recent = {
+        posted_event(title, now - timedelta(days=days)).pk
+        for title, days in (("Linux session", 8), ("Quiz evening", 2), ("Movie screening", 1))
+    }
+    payload = EventCandidatePayload(
+        title="HIT",
+        description="TR102 is at South Spine level 1.",
+        observation_type=ObservationType.EVENT_FOLLOW_UP,
+    )
+    candidate = make_candidate(payload, identity="follow-up")
+    candidate.source_representation.published_at = now
+    candidate.source_representation.save(update_fields=["published_at"])
+
+    assert {match.event_id for match in refresh_candidate_matches(candidate, payload)} == recent
+    candidate.observation_type = ObservationType.EVENT_ANNOUNCEMENT.value
+    assert refresh_candidate_matches(candidate, payload) == []
+
+
+def test_shortlisted_event_with_a_negative_score_is_stored_as_zero() -> None:
+    now = datetime(2026, 10, 4, tzinfo=UTC)
+    # The announcement gave the wrong year, which costs 20 points.
+    festival = posted_event("Lantern night", now, start_date=date(2025, 10, 7))
+    payload = complete_payload()
+    payload.title = "Mooncakes"
+    payload.observation_type = ObservationType.EVENT_FOLLOW_UP
+    payload.occurrences[0].start_date = date(2026, 10, 7)
+    candidate = make_candidate(payload, identity="follow-up")
+    candidate.source_representation.published_at = now + timedelta(days=3)
+
+    match = refresh_candidate_matches(candidate, payload)[0]
+
+    assert (match.event, match.score) == (festival, 0)
+
+
+def test_shared_organizer_venue_and_channel_alone_cannot_qualify_a_match() -> None:
     organizer = Organizer.objects.create(
         name="Shared organizer", normalized_name="shared organizer"
     )
@@ -163,13 +229,14 @@ def test_non_identity_fields_cannot_qualify_a_match() -> None:
     )
     excerpt = "Hosted by Shared organizer at Shared venue."
     payloads = (
-        ("robotics", "Robotics design workshop"),
-        ("garden", "Community garden planning"),
+        ("robotics", "Robotics design workshop", date(2026, 9, 1)),
+        ("garden", "Community garden planning", date(2026, 9, 10)),
     )
     candidates = []
-    for identity, title in payloads:
+    for identity, title, start_date in payloads:
         payload = complete_payload()
         payload.title = title
+        payload.occurrences[0].start_date = start_date
         payload.organizers = [
             CandidateOrganizer(
                 name=organizer.name,

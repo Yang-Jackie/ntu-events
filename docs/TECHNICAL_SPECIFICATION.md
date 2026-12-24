@@ -419,8 +419,8 @@ fields without their new values. Exhausting that
 bound creates a review-required plan and lets the serial queue continue.
 
 Each extracted candidate also records whether it is an event announcement,
-event follow-up, or unknown. This observation classification is descriptive and
-does not currently alter matching or application behavior.
+event follow-up, or unknown. Matching uses the follow-up label to widen the
+shortlist, as described below. The label does not alter application behavior.
 
 A READY candidate first retrieves a bounded canonical-Event pool instead of
 scanning every Event graph. PostgreSQL `pg_trgm` and a GiST index return the 10
@@ -441,8 +441,12 @@ candidate/Event dates are at least 120 days apart, date similarity is -2 and
 therefore subtracts 20 score points. Organizer and venue sets use overlap
 similarity.
 
-A possible match must score at least 30%. Only the five highest scores are
-stored as `CandidateMatch` evidence. Each record explains field availability,
+A possible match normally scores at least 30%. Two kinds of Event are shortlisted
+below that score, because posts often name an Event differently from its title:
+an Event from the same source with the same occurrence date, and, for a
+follow-up post, the three Events that source posted about most recently in the
+preceding 14 days. The model decides whether any of them is the same Event. Only
+the five highest scores are stored as `CandidateMatch` evidence. Each record explains field availability,
 weight, similarity, signed contribution, retrieval reason, and evidence
 signals. The score is matching evidence, not a probability. The plan snapshot
 presents it as a percentage and copies the complete candidate Event snapshots
