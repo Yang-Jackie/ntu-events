@@ -22,7 +22,13 @@ pytestmark = pytest.mark.django_db
         ("Innovation Port @ The Arc", {"LHN_INNOVATION_PORT"}),
         ("Gaia Innovation Port", {"WCYP_INNOVATION_PORT"}),
         ("NiCE 3, Research Techno Plaza, Level 4", {"RTP"}),
-        ("MLDA@EEE (S2.1-B4-01)", set()),
+        ("MLDA@EEE (S2.1-B4-01)", {"S2.1"}),
+        ("NTU Yunnan Corner", {"YUNNAN_CORNER"}),
+        ("CyberSG R&D Programme Office (CRPO), NTU", {"ABN_CRPO"}),
+        ("Student Activities Centre @ NS", {"NS_SAC"}),
+        ("H10 Function Hall", {"HALL10"}),
+        ("H11 Amphitheatre", {"HALL11"}),
+        ("Hall XI Study Room", {"HALL11"}),
         ("LT17 (The Arc)", {"LHN"}),
         ("Not at Hall 11", set()),
         ("Hall 10 or Hall 11", set()),
@@ -44,7 +50,7 @@ def test_real_source_location_wording(text, codes):
 
 
 def test_unknown_room_code_does_not_match_another_block_prefix():
-    assert VenueResolver().resolve("S2.1-B4-01").venue_ids == ()
+    assert VenueResolver().resolve("S2.9-B4-01").venue_ids == ()
 
 
 def test_unverified_or_retired_places_cannot_resolve():

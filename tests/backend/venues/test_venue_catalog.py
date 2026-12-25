@@ -21,9 +21,9 @@ pytestmark = pytest.mark.django_db
 def test_catalog_has_broad_non_geographic_coverage() -> None:
     catalog = load_catalog()
 
-    assert len(catalog["sources"]) == 37
-    assert len(catalog["buildings"]) == 89
-    assert len(catalog["venues"]) == 375
+    assert len(catalog["sources"]) == 41
+    assert len(catalog["buildings"]) == 92
+    assert len(catalog["venues"]) == 377
     assert catalog["facility_snapshot"]["sources"] == ["ntu_facilities", "nbs_facilities"]
     assert {building["campus_area"] for building in catalog["buildings"]} == {
         "MAIN",
@@ -41,7 +41,7 @@ def test_geography_covers_every_reviewed_anchor_with_osm_provenance() -> None:
     catalog = load_catalog()
     geography = load_geography()
 
-    assert len(geography["buildings"]) == 89
+    assert len(geography["buildings"]) == 92
     assert {item["code"] for item in geography["buildings"]} == {
         item["code"] for item in catalog["buildings"]
     }
@@ -71,8 +71,8 @@ def test_geography_sync_is_idempotent_and_rooms_inherit_building_points() -> Non
     hall_1 = Building.objects.get(code="HALL1")
     temporary_site = Building.objects.get(code="30_NANYANG_LINK")
 
-    assert first == second == {"buildings": 89}
-    assert Building.objects.filter(map_point__isnull=False).count() >= 89
+    assert first == second == {"buildings": 92}
+    assert Building.objects.filter(map_point__isnull=False).count() >= 92
     assert ccds.map_point.x == pytest.approx(103.6820915)
     assert ccds.map_point.y == pytest.approx(1.3461876)
     assert ccds.map_source_identifier == "way/49967883"
@@ -200,10 +200,10 @@ def test_catalog_sync_is_idempotent_and_does_not_touch_map_points() -> None:
     second = sync_catalog()
     north_spine.refresh_from_db()
 
-    assert first == second == {"buildings": 89, "venues": 464, "aliases": 763}
+    assert first == second == {"buildings": 92, "venues": 469, "aliases": 768}
     assert north_spine.map_point.equals_exact(point)
-    assert Building.objects.filter(is_active=True).count() == 89
-    assert Venue.objects.filter(code__isnull=False, is_verified=True).count() == 464
+    assert Building.objects.filter(is_active=True).count() == 92
+    assert Venue.objects.filter(code__isnull=False, is_verified=True).count() == 469
 
 
 def test_verified_aliases_are_globally_unambiguous() -> None:

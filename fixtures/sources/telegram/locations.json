@@ -64,8 +64,8 @@
     {
       "location": "CyberSG R&D Programme Office (CRPO), NTU",
       "source_url": "https://t.me/ntucybersecurityclub/179",
-      "expected_codes": [],
-      "review": "The office has no reviewed location in this catalog."
+      "expected_codes": ["ABN_CRPO"],
+      "review": "Reviewed venue within the stated building context."
     },
     {
       "location": "Fate Club (One-way transport from NTU)",
@@ -82,8 +82,8 @@
     {
       "location": "H11 Amphitheatre",
       "source_url": "https://t.me/hallxi/1606",
-      "expected_codes": [],
-      "review": "The abbreviation is not a reviewed alias."
+      "expected_codes": ["HALL11"],
+      "review": "Reviewed building or explicit building fallback."
     },
     {
       "location": "Hall 10 Function Hall",
@@ -286,8 +286,8 @@
     {
       "location": "MLDA@EEE (S2.1-B4-01)",
       "source_url": "https://t.me/MLDA_EEE/80",
-      "expected_codes": [],
-      "review": "Affiliation is not a venue; the room code is absent from the catalog."
+      "expected_codes": ["S2.1"],
+      "review": "Reviewed building or explicit building fallback."
     },
     {
       "location": "Nanyang Technological University (NTU)",

@@ -37,10 +37,10 @@ confirms it; the retained record cites that NTU source.
 
 ## Coverage and relationship rules
 
-The catalog currently defines 89 active location anchors and 375 subvenues.
-Every anchor also has a fallback `Venue`, producing 464 stable coded venue
-records and 763 verified aliases on a clean database. The merged subvenues are
-87 manually reviewed entries plus 288 non-overlapping rows from the 324-row
+The catalog currently defines 92 active location anchors and 377 subvenues.
+Every anchor also has a fallback `Venue`, producing 469 stable coded venue
+records and 768 verified aliases on a clean database. The merged subvenues are
+89 manually reviewed entries plus 288 non-overlapping rows from the 324-row
 official facilities snapshot; 36 snapshot rows are replaced by richer manual
 records with the same room code.
 
@@ -144,7 +144,7 @@ the lookup rules and limits.
 
 The identity catalog deliberately contains no geographic fields, and catalog
 synchronization never changes map points. The separate geographic snapshot
-covers all 89 active anchors. Direct mapped points or mapped-geometry centres
+covers all 92 active anchors. Direct mapped points or mapped-geometry centres
 are used where available. North and South Spine teaching wings that OSM does
 not distinguish use the reviewed parent marker; Crescent and Pioneer Halls use
 documented centres derived from their mapped residential blocks; Hall 1 shares

@@ -131,6 +131,22 @@
       "label": "MSE Semester 1 postgraduate course venues",
       "url": "https://www.ntu.edu.sg/mse/admissions/postgraduates/current-students/postgraduate-courses/semester-1-courses"
     },
+    "ntu_yunnan_corner": {
+      "label": "NTU Yunnan Corner",
+      "url": "https://www.ntu.edu.sg/life-at-ntu/recreational-spaces-facilities/yunnan-garden"
+    },
+    "ntu_student_activities_centre": {
+      "label": "NTU Student Activities Centre",
+      "url": "https://www.ntu.edu.sg/life-at-ntu/recreational-spaces-facilities/student-activities-centre"
+    },
+    "ntu_eee_contact": {
+      "label": "School of Electrical and Electronic Engineering contact information",
+      "url": "https://www.ntu.edu.sg/eee/about-us/contact-us"
+    },
+    "ntu_crpo_contact": {
+      "label": "CyberSG R&D Programme Office contact information",
+      "url": "https://www.ntu.edu.sg/crpo/contact-us"
+    },
     "ntu_global_lounge": {
       "label": "NTU Global Lounge",
       "url": "https://www.ntu.edu.sg/life-at-ntu/recreational-spaces-facilities/global-lounge"
@@ -405,6 +421,26 @@
       "parent_code": "SS",
       "venue_type": "BUILDING",
       "source": "ntu_maps",
+      "aliases": []
+    },
+    {
+      "code": "S2.1",
+      "name": "Block S2.1",
+      "campus_area": "MAIN",
+      "location_kind": "BLOCK",
+      "parent_code": "SS",
+      "venue_type": "BUILDING",
+      "source": "ntu_eee_contact",
+      "aliases": []
+    },
+    {
+      "code": "S2.2",
+      "name": "Block S2.2",
+      "campus_area": "MAIN",
+      "location_kind": "BLOCK",
+      "parent_code": "SS",
+      "venue_type": "BUILDING",
+      "source": "ntu_eee_contact",
       "aliases": []
     },
     {
@@ -902,6 +938,16 @@
       "location_kind": "BUILDING"
     },
     {
+      "code": "YUNNAN_CORNER",
+      "name": "Yunnan Corner",
+      "campus_area": "MAIN",
+      "venue_type": "BUILDING",
+      "source": "ntu_yunnan_corner",
+      "address": "3 Student Walk",
+      "aliases": [],
+      "location_kind": "BUILDING"
+    },
+    {
       "code": "CAMPUS_CLUBHOUSE",
       "name": "Campus Clubhouse",
       "campus_area": "MAIN",
@@ -1049,7 +1095,12 @@
       "campus_area": "MAIN",
       "venue_type": "HALL",
       "source": "ntu_halls",
-      "aliases": [],
+      "aliases": [
+        {
+          "value": "H10",
+          "match_type": "ABBREVIATION"
+        }
+      ],
       "location_kind": "HALL"
     },
     {
@@ -1058,7 +1109,16 @@
       "campus_area": "MAIN",
       "venue_type": "HALL",
       "source": "ntu_halls",
-      "aliases": [],
+      "aliases": [
+        {
+          "value": "H11",
+          "match_type": "ABBREVIATION"
+        },
+        {
+          "value": "Hall XI",
+          "match_type": "OBSERVED"
+        }
+      ],
       "location_kind": "HALL"
     },
     {
@@ -2855,6 +2915,35 @@
       "venue_type": "FUNCTION_SPACE",
       "source": "ntu_global_lounge",
       "aliases": []
+    },
+    {
+      "code": "NS_SAC",
+      "building_code": "NS",
+      "name": "Student Activities Centre",
+      "venue_type": "FUNCTION_SPACE",
+      "source": "ntu_student_activities_centre",
+      "aliases": [
+        {
+          "value": "SAC",
+          "match_type": "ABBREVIATION"
+        }
+      ]
+    },
+    {
+      "code": "ABN_CRPO",
+      "building_code": "ABN",
+      "name": "CyberSG R&D Programme Office",
+      "venue_type": "OTHER",
+      "floor": "B1b",
+      "level_code": "ABN-B1b",
+      "room_code": "ABN-B1b-13",
+      "source": "ntu_crpo_contact",
+      "aliases": [
+        {
+          "value": "CRPO",
+          "match_type": "ABBREVIATION"
+        }
+      ]
     }
   ]
 }
