@@ -110,7 +110,7 @@ def check_proposal_locations(proposal, *, source_text: str):
                     and mode != AttendanceMode.ONLINE
                 ):
                     continue
-                value.venue_ids = []
+                # New wording always comes with the model's venue answer, listed or not.
                 change.changed_fields.append(OccurrenceField.VENUE_IDS)
         else:
             continue  # A description/time update does not overwrite the owner's location.

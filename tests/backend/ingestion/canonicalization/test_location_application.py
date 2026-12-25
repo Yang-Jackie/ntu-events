@@ -293,3 +293,71 @@ def test_location_update_keeps_the_models_venue_whether_or_not_the_event_is_publ
         for flag in plan.grounding_flags
         if flag["path"].startswith("occurrence_changes.")
     ] == ["VENUE_LABEL_NOT_FOUND", "SOURCE_EXCERPT_UNVERIFIED"]
+
+
+@pytest.mark.parametrize(
+    ("wording", "source_text", "answer_codes", "expected_codes", "expected_flags"),
+    [
+        (
+            "TR102 at south spine level 1",
+            "TR102 is at south spine level 1.",
+            ["FBS_CENTRAL_SOUTH_SPINE_TR102"],
+            ["FBS_CENTRAL_SOUTH_SPINE_TR102"],
+            [],
+        ),
+        ("Marina Bay Sands", "Moved to Marina Bay Sands.", None, [], ["VENUE_ID_MISSING"]),
+        ("Marina Bay Sands", "Moved to Marina Bay Sands.", [], [], ["VENUE_ID_MISSING"]),
+        ("Hall 11", "Moved to Hall 11.", ["HALL11"], ["HALL11"], []),
+        (
+            "Marina Bay Sands",
+            "Moved to Marina Bay Sands.",
+            ["FBS_CENTRAL_SOUTH_SPINE_TR102"],
+            ["FBS_CENTRAL_SOUTH_SPINE_TR102"],
+            ["VENUE_LABEL_NOT_FOUND"],
+        ),
+    ],
+)
+def test_new_location_wording_applies_the_models_venue_when_it_is_not_listed_as_changed(
+    wording, source_text, answer_codes, expected_codes, expected_flags
+):
+    candidate = make_candidate(complete_payload())
+    plan = canonicalize_candidate(candidate.pk, expected_version=candidate.edit_version)
+    event = plan.target_event
+    occurrence = event.occurrences.get()
+    occurrence.raw_location_text = "NTU TR102"
+    occurrence.attendance_mode = AttendanceMode.IN_PERSON
+    occurrence.save()
+    occurrence.venues.add(Venue.objects.get(code="FBS_CENTRAL_SOUTH_SPINE_TR102"))
+    proposal = update_description_proposal(event.pk, "Updated description")
+    proposal.occurrence_changes = [
+        CanonicalOccurrenceChange(
+            operation=ObjectOperation.UPDATE,
+            id=occurrence.pk,
+            changed_fields=[OccurrenceField.RAW_LOCATION_TEXT],
+            value=empty_occurrence_value(
+                raw_location_text=wording,
+                venue_ids=None
+                if answer_codes is None
+                else [Venue.objects.get(code=code).pk for code in answer_codes],
+                venue_source_excerpt=source_text,
+            ),
+        )
+    ]
+    follow_up = make_candidate(complete_payload(), identity="location-wording")
+
+    plan = canonicalize_candidate(
+        follow_up.pk,
+        expected_version=follow_up.edit_version,
+        decision=proposal,
+        raw_document={"text": source_text},
+    )
+
+    assert plan.status == CanonicalizationPlanStatus.APPLIED
+    occurrence.refresh_from_db()
+    assert occurrence.raw_location_text == wording
+    assert list(occurrence.venues.values_list("code", flat=True)) == expected_codes
+    assert [
+        flag["code"]
+        for flag in plan.grounding_flags
+        if flag["path"].startswith("occurrence_changes.")
+    ] == expected_flags

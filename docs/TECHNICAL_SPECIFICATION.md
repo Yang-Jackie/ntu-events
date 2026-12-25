@@ -319,11 +319,14 @@ codes, and aliases. That lookup uses bounded spelling normalization and explicit
 building context to disambiguate a room label.
 [Plans use the model's interpretation](#model-led-attribution).
 
-Location changes in UPDATE plans are checked. Unrelated updates preserve
-existing locations. Owner repairs to unapplied plans use explicit venue
-selections. The read-only `review_locations` command groups location wording,
-registry matches, and current assignments for review. Catalog changes take
-effect during future planning. Existing Events can be edited in Admin.
+Location changes in UPDATE plans are checked. When an update changes the
+location wording, the model's `venue_ids` become the occurrence's venues, even
+if the model does not list that field as changed. An empty answer removes the
+existing link and raises a flag. Unrelated updates preserve existing locations.
+Owner repairs to unapplied plans use explicit venue selections. The read-only
+`review_locations` command groups location wording, registry matches, and
+current assignments for review. Catalog changes take effect during future
+planning. Existing Events can be edited in Admin.
 
 ### Organizer resolution
 
