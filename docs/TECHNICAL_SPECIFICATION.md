@@ -414,7 +414,10 @@ locking permits at most one canonicalization worker globally. An API timeout
 after SDK retries creates a review-required plan with the failed invocation and
 error recorded, moves the candidate to PROCESSED, and lets the queue continue.
 There is no application-level timeout retry or backoff. Other unexpected worker
-errors leave the candidate READY and terminate the process visibly. Model-output
+errors, such as a lost connection, leave the candidate READY and terminate the
+process visibly. Docker Compose then restarts the worker, which tries the same
+candidate again. These restarts have no limit, so an error that repeats after the
+model has answered also repeats the model call. Model-output
 and structured-output validation failures are retried up to three total model
 attempts per candidate, with each attempt persisted separately. This includes an
 answer whose object changes are incomplete, such as an UPDATE that names changed

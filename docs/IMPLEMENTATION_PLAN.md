@@ -42,7 +42,7 @@ personal-use trial; changes after that point must account for its existing data.
 | 6. Personal discovery interface     | The owner can find ingested Events through a local map, list, and detail view                       | Complete    |
 | 7. Venue registry consolidation     | Buildings and observed venues have reviewed identities, aliases, relationships, and map points      | Complete    |
 | 8. UI/UX and frontend consolidation | An approved fresh design works well on desktop and mobile, with clear frontend code                 | In progress |
-| 9. Organizer registry consolidation | Organizer attribution uses source context and uncertain links are reviewable                        | In progress |
+| 9. Organizer registry consolidation | Organizer attribution uses source context and uncertain links are reviewable                        | Complete    |
 | 10. Retained personal-use hardening | A clean retained trial handles corrections, reruns, failures, source changes, and upgrades reliably | Not started |
 | 11. Controlled source expansion     | Additional approved sources reuse the shared workflow                                               | Not started |
 | 12. Public-readiness gate           | The owner approves evidence, quality, security, privacy, accessibility, and rollout readiness       | Not started |
@@ -218,7 +218,7 @@ and data-support issues to consider as the selected flows are implemented.
   build pass. API or backend changes receive their applicable checks. A prototype
   or scaffold alone does not complete the milestone.
 
-## 6. Next milestone: organizer registry consolidation
+## 6. Completed milestone: organizer registry consolidation
 
 ### Outcome and scope
 
@@ -234,19 +234,38 @@ public NTU and NTUSU listings, recent event evidence, and recurring organizer
 names from saved Telegram announcements. Catalog migrations and sync preserve
 the stable identity of each organizer.
 
-### Remaining work
+### Verified acceptance
 
-- Audit organizer mentions and attribution outcomes across the representative
-  source set. Use unclear roles, unresolved names, and alias collisions to
-  refine the catalog and verify the exit conditions. Review venue wording flags
-  and building-level choices where the registry contains a precise room.
-- Confirm the groups-only organizer rule, main organizer selection, and registry
-  links with a fresh ingestion. Keep the existing evidence checks for duplicate
-  matching until a replay supports changing how model-selected IDs contribute to
-  it.
-- Continue adding evidence-backed organizers as they appear in source material.
-  Django Admin supports source inspection and direct Event corrections. A
-  dedicated review workflow is outside the current scope.
+A fresh ingestion of the four approved Telegram channels on 24 December 2026
+produced 107 draft Events and 115 organizer mentions.
+
+- The groups-only rule held: no mention is an email address, @handle, or
+  individual. The speakers checked by name appear in descriptions instead.
+- 94 mentions link to the registry, across 79 Events. The other 21 keep their raw
+  wording and role for review. 21 Events have no organizer, mostly because their
+  posts do not name one.
+- Different spellings link to one organizer. For example, "SCDS", "SCDS Club", and
+  "SCDS Club NTU" share a record.
+- 74 Events have a main organizer, and none of those is a sponsor or a speaker.
+- The owner added 43 organizers and renamed one through the catalog, and new posts
+  linked to them. Ingestion created no registry entries.
+
+### Known limitations
+
+- A post that says "we" in a channel can be credited to the channel's owner when
+  another group wrote it. One Hall XI dance session is credited to the hall council
+  this way.
+- A name that is not a registered alias can link in one post and not in another.
+  "MLDA Academics" is linked to the MLDA laboratory in two mentions and unlinked
+  in four.
+- Some recurring names, such as government ministries, are not in the registry.
+  Add evidence-backed organizers and aliases as they appear in source material.
+- Venue wording flags, and building-level choices where the registry contains a
+  precise room, have not been reviewed as a set.
+- Duplicate matching keeps its existing evidence checks. Change how model-selected
+  IDs contribute to it only when a replay supports the change.
+- A dedicated review workflow is outside the milestone's scope. Django Admin
+  supports source inspection and direct Event corrections.
 
 ### Exit conditions
 
@@ -263,7 +282,7 @@ the stable identity of each organizer.
 
 ## 7. Later milestones
 
-After UI/UX and organizer consolidation, establish a clean baseline for
+After UI/UX consolidation, establish a clean baseline for
 Milestone 10, with owner authorization before resetting the development
 database. That milestone begins the retained owner-operated personal-use trial
 and the obligation to preserve or explicitly migrate existing application data. Work then continues through controlled

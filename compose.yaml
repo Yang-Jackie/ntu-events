@@ -91,6 +91,7 @@ services:
         "--poll-interval",
         "2",
       ]
+    restart: unless-stopped
 
 volumes:
   ntu_events_postgres_data:
