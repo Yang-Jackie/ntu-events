@@ -9,7 +9,10 @@ from events.models import (
 )
 from ingestion.canonicalization.application.service import apply_canonicalization_plan
 from ingestion.canonicalization.decisions.projection import automatic_add_proposal
-from ingestion.canonicalization.workflow import canonicalize_candidate
+from ingestion.canonicalization.workflow import (
+    canonicalize_candidate,
+    update_canonicalization_plan,
+)
 from ingestion.contracts import (
     AttendanceMode,
     CandidateOccurrence,
@@ -409,7 +412,7 @@ def test_automatic_add_omits_unsupported_classification_codes_with_a_flag() -> N
         {
             "code": "UNSUPPORTED_CLASSIFICATION_OMITTED",
             "path": "add_event.topics",
-            "message": "Unsupported topics codes were left out of the new Event.",
+            "message": "Unsupported topics codes were left out.",
             "codes": ["CAREER"],
         }
     ]
@@ -571,16 +574,35 @@ def test_update_can_turn_an_all_day_session_into_a_timed_one() -> None:
     assert plan.domain_flags == []
 
 
-def test_unsupported_classification_in_an_update_rejects_the_plan() -> None:
-    first = canonicalize_new_candidate(make_candidate(complete_payload(), identity="first"))
+@pytest.mark.parametrize(
+    ("operation", "codes", "expected"),
+    [
+        (
+            "ADD_CODES",
+            ["BUSINESS_FINANCE", "SUSTAINABILITY"],
+            {"COMPUTING_TECHNOLOGY", "BUSINESS_FINANCE"},
+        ),
+        ("ADD_CODES", ["SUSTAINABILITY"], {"COMPUTING_TECHNOLOGY"}),
+        ("REMOVE_CODES", ["SUSTAINABILITY"], {"COMPUTING_TECHNOLOGY"}),
+        ("REPLACE_CODES", ["BUSINESS_FINANCE", "SUSTAINABILITY"], {"BUSINESS_FINANCE"}),
+        # Must not be read as an empty replacement, which clears every topic.
+        ("REPLACE_CODES", ["SUSTAINABILITY"], {"COMPUTING_TECHNOLOGY"}),
+    ],
+)
+def test_update_leaves_out_unsupported_labels_and_applies_the_rest(
+    operation, codes, expected
+) -> None:
+    payload = complete_payload()
+    payload.topics = ["COMPUTING_TECHNOLOGY"]
+    first = canonicalize_new_candidate(make_candidate(payload, identity="first"))
     event = first.canonicalization_plan.target_event
     candidate = make_candidate(complete_payload(), identity="follow-up")
     proposal = update_description_proposal(event.pk, "A new description.")
     proposal.classification_changes = [
         CanonicalClassificationChange(
-            kind=ClassificationKind.CATEGORY,
-            operation=ClassificationOperation.ADD_CODES,
-            codes=["NOT_SUPPORTED"],
+            kind=ClassificationKind.TOPIC,
+            operation=ClassificationOperation(operation),
+            codes=codes,
         )
     ]
 
@@ -588,10 +610,76 @@ def test_unsupported_classification_in_an_update_rejects_the_plan() -> None:
         candidate.pk, expected_version=candidate.edit_version, decision=proposal
     )
 
-    assert plan.status == CanonicalizationPlanStatus.REJECTED
-    assert any(
-        issue["code"] == "UNSUPPORTED_CLASSIFICATION_CODE" for issue in plan.validation_issues
+    assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.validation_issues
+    event.refresh_from_db()
+    assert event.description == "A new description."
+    assert set(event.topics.values_list("code", flat=True)) == expected
+    assert plan.domain_flags == [
+        {
+            "code": "UNSUPPORTED_CLASSIFICATION_OMITTED",
+            "path": "classification_changes",
+            "message": "Unsupported topics codes were left out.",
+            "codes": ["SUSTAINABILITY"],
+        }
+    ]
+    # The model's answer stays available for review.
+    assert plan.generated_proposal["classification_changes"][0]["codes"] == codes
+
+
+def test_update_with_only_unsupported_labels_links_the_post_without_changes() -> None:
+    first = canonicalize_new_candidate(make_candidate(complete_payload(), identity="first"))
+    event = first.canonicalization_plan.target_event
+    candidate = make_candidate(complete_payload(), identity="follow-up")
+    proposal = update_description_proposal(event.pk, "unused")
+    proposal.event_changes = []
+    proposal.classification_changes = [
+        CanonicalClassificationChange(
+            kind=ClassificationKind.TOPIC,
+            operation=ClassificationOperation.ADD_CODES,
+            codes=["SUSTAINABILITY"],
+        )
+    ]
+
+    plan = canonicalize_candidate(
+        candidate.pk, expected_version=candidate.edit_version, decision=proposal
     )
+
+    assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.validation_issues
+    assert plan.action == CanonicalizationAction.LINK_ONLY
+    assert plan.target_event == event
+    assert EventObservation.objects.filter(source_link__event=event).count() == 2
+
+
+def test_owner_repair_with_an_unsupported_label_is_rejected() -> None:
+    first = canonicalize_new_candidate(make_candidate(complete_payload(), identity="first"))
+    event = first.canonicalization_plan.target_event
+    candidate = make_candidate(complete_payload(), identity="follow-up")
+    proposal = update_description_proposal(event.pk, "A new description.")
+    # An unknown session keeps the plan rejected, so that it can be repaired.
+    proposal.occurrence_changes = [times_change(999999, OccurrenceField.IS_ALL_DAY)]
+    plan = canonicalize_candidate(
+        candidate.pk, expected_version=candidate.edit_version, decision=proposal
+    )
+    assert plan.status == CanonicalizationPlanStatus.REJECTED
+    proposal.occurrence_changes = []
+    proposal.classification_changes = [
+        CanonicalClassificationChange(
+            kind=ClassificationKind.TOPIC,
+            operation=ClassificationOperation.ADD_CODES,
+            codes=["SUSTAINABILITY"],
+        )
+    ]
+
+    plan = update_canonicalization_plan(
+        plan.pk,
+        expected_version=plan.plan_version,
+        effective_proposal=proposal.model_dump(mode="json"),
+    )
+
+    assert plan.status == CanonicalizationPlanStatus.REJECTED
+    assert [issue["code"] for issue in plan.validation_issues] == [
+        "UNSUPPORTED_CLASSIFICATION_CODE"
+    ]
     event.refresh_from_db()
     assert event.description == "Initial event description."
 

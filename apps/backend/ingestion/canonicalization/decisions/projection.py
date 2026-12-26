@@ -10,6 +10,7 @@ from ingestion.contracts import (
     CanonicalOccurrenceValue,
     CanonicalOrganizerValue,
     CanonicalRegistrationValue,
+    ClassificationKind,
     EventCandidatePayload,
     ObjectOperation,
     OccurrenceField,
@@ -24,7 +25,11 @@ CLASSIFICATION_FACETS = {
     "topics": EventTopic,
     "perks": EventPerk,
 }
-
+FACET_BY_KIND = {
+    ClassificationKind.CATEGORY: "categories",
+    ClassificationKind.TOPIC: "topics",
+    ClassificationKind.PERK: "perks",
+}
 
 ALL_DAY_IGNORED_FIELDS = {
     OccurrenceField.START_TIME,
@@ -133,8 +138,11 @@ def _tidy_new_occurrence(item: CanonicalOccurrenceValue) -> None:
         item.meeting_url = None
 
 
-def tidy_occurrence_changes(proposal: CanonicalizationProposal, target) -> None:
-    """Tidy sessions an UPDATE adds, and ignore times it gives to an all-day session."""
+def tidy_update(proposal: CanonicalizationProposal, target) -> list[dict[str, Any]]:
+    """Leave out the values of an UPDATE that would reject the whole plan but can be ignored.
+
+    These are times given to an all-day session and unsupported classification codes.
+    """
     all_day_ids = set(target.occurrences.filter(is_all_day=True).values_list("pk", flat=True))
     kept = []
     for change in proposal.occurrence_changes:
@@ -152,12 +160,44 @@ def tidy_occurrence_changes(proposal: CanonicalizationProposal, target) -> None:
         kept.append(change)
     proposal.occurrence_changes = kept
 
+    flags = []
+    classification_changes = []
+    for change in proposal.classification_changes:
+        facet = FACET_BY_KIND[change.kind]
+        supported, flag = _supported_codes(facet, change.codes, "classification_changes")
+        if flag:
+            flags.append(flag)
+            # An empty replacement would clear every label of this kind.
+            if not supported:
+                continue
+            change.codes = supported
+        classification_changes.append(change)
+    proposal.classification_changes = classification_changes
+    return flags
+
+
+def _supported_codes(
+    facet: str, codes: list[str], path: str
+) -> tuple[list[str], dict[str, Any] | None]:
+    """Return the active codes, and a flag for the others because they may need a catalog change."""
+    active = set(
+        CLASSIFICATION_FACETS[facet]
+        .objects.filter(is_active=True, code__in=codes)
+        .values_list("code", flat=True)
+    )
+    omitted = sorted(set(codes) - active)
+    if not omitted:
+        return codes, None
+    return [code for code in codes if code in active], {
+        "code": "UNSUPPORTED_CLASSIFICATION_OMITTED",
+        "path": path,
+        "message": f"Unsupported {facet} codes were left out.",
+        "codes": omitted,
+    }
+
 
 def tidy_new_event(event: CanonicalEventCreate) -> list[dict[str, Any]]:
-    """Leave out values a new Event cannot store, so one of them does not reject the plan.
-
-    Omitted classification codes are flagged because they may need a catalog change.
-    """
+    """Leave out values a new Event cannot store, so one of them does not reject the plan."""
     for item in event.occurrences:
         _tidy_new_occurrence(item)
     for item in event.registrations:
@@ -179,19 +219,9 @@ def tidy_new_event(event: CanonicalEventCreate) -> list[dict[str, Any]]:
     ]
 
     flags = []
-    for facet, model in CLASSIFICATION_FACETS.items():
-        codes = getattr(event, facet)
-        active = set(
-            model.objects.filter(is_active=True, code__in=codes).values_list("code", flat=True)
-        )
-        if omitted := sorted(set(codes) - active):
-            setattr(event, facet, [code for code in codes if code in active])
-            flags.append(
-                {
-                    "code": "UNSUPPORTED_CLASSIFICATION_OMITTED",
-                    "path": f"add_event.{facet}",
-                    "message": f"Unsupported {facet} codes were left out of the new Event.",
-                    "codes": omitted,
-                }
-            )
+    for facet in CLASSIFICATION_FACETS:
+        supported, flag = _supported_codes(facet, getattr(event, facet), f"add_event.{facet}")
+        if flag:
+            setattr(event, facet, supported)
+            flags.append(flag)
     return flags

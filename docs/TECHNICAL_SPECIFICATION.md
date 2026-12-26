@@ -543,7 +543,10 @@ proposal keeps the original values.
 Occurrences added by an UPDATE follow the same occurrence rules. When an UPDATE
 gives times to an existing occurrence that is all-day and stays all-day, the
 backend ignores those times and applies the rest. Other invalid changes to
-existing occurrences still reject the plan.
+existing occurrences still reject the plan. Unsupported classification codes in
+an UPDATE are left out and flagged in the same way as for a new Event. A change
+that names only unsupported codes is dropped, so an unsupported replacement never
+clears the existing codes.
 
 The backend then fills in omitted sequence numbers on newly added occurrences.
 For a new Event it assigns free numbers starting at 1 in proposal order. When
@@ -553,8 +556,9 @@ sequence changes still pass the same range and uniqueness checks.
 
 Proposal shape, target membership, child ownership, required fields, catalog
 references, and supported classification codes are hard application checks. A
-failure rejects the whole plan and writes none of it. This includes unsupported
-codes in an UPDATE or an owner repair. Domain-plausibility and
+failure rejects the whole plan and writes none of it. Unsupported codes reach
+this check only in an owner repair, because the preparation above removes them
+from generated plans. Domain-plausibility and
 grounding concerns can be recorded without rejecting a plan. Current automatic
 grounding flags cover synthesized descriptions and venue and organizer checks.
 A model may synthesize a concise combined description with supported facts.

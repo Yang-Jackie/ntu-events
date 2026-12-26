@@ -14,7 +14,7 @@ from ingestion.canonicalization.decisions.locations import check_proposal_locati
 from ingestion.canonicalization.decisions.organizers import check_proposal_organizers
 from ingestion.canonicalization.decisions.projection import (
     tidy_new_event,
-    tidy_occurrence_changes,
+    tidy_update,
 )
 from ingestion.canonicalization.plans.sequences import (
     assign_missing_occurrence_sequences,
@@ -131,7 +131,7 @@ def create_plan(
             if effective_decision.add_event is not None:
                 omission_flags += tidy_new_event(effective_decision.add_event)
             elif target is not None:
-                tidy_occurrence_changes(effective_decision, target)
+                omission_flags += tidy_update(effective_decision, target)
             assign_missing_occurrence_sequences(effective_decision, target)
             location_flags = check_proposal_locations(effective_decision, source_text=source_text)
             organizer_flags = []
