@@ -1,3 +1,5 @@
+from threading import Barrier
+from time import sleep
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -58,6 +60,38 @@ def test_ingestion_timeout_records_failed_batch_and_continues(tmp_path, stage) -
     failed = ModelInvocation.objects.get(error_type="ModelTimeoutError")
     assert failed.stage == ("SCREENING" if stage == "screen" else "EXTRACTION")
     assert failed.status == "FAILED"
+
+
+def test_first_extraction_batch_finishes_before_the_others_run_together(tmp_path) -> None:
+    source = make_source()
+    enqueue = enqueue_sources([source], trigger=IngestionTrigger.COMMAND)
+    job = claim_job(enqueue.jobs[0].pk, "test-worker")
+    models = FakeModels()
+    original = models.extract
+    later_batches = Barrier(2, timeout=10)
+    events: list[str] = []
+
+    def extract(messages, **kwargs):
+        first = messages[0].identity == fixture_messages()[0].identity
+        events.append("first started" if first else "later started")
+        if first:
+            # Long enough for another batch to start if nothing holds it back.
+            sleep(0.3)
+            events.append("first finished")
+        else:
+            later_batches.wait()
+        return original(messages, **kwargs)
+
+    models.extract = extract
+    TelegramTextPipeline(
+        fetcher=FakeFetcher(fixture_messages()),
+        models=models,
+        storage=LocalRawContentStorage(tmp_path),
+    ).execute(job)
+
+    job.refresh_from_db()
+    assert job.status == JobStatus.SUCCEEDED
+    assert events == ["first started", "first finished", "later started", "later started"]
 
 
 def test_one_request_creates_one_job_per_source_and_skips_active_duplicates() -> None:

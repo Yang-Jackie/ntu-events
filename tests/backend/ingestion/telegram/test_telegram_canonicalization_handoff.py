@@ -202,6 +202,31 @@ def test_model_receives_linked_posts_in_publication_order_with_the_new_post_mark
     ]
 
 
+def test_model_is_told_which_other_items_the_post_holds(tmp_path) -> None:
+    models = FakeModels()
+    storage = LocalRawContentStorage(tmp_path)
+    _ingest(make_source(), fixture_messages()[:2], models=models, storage=storage)
+    runtime = CanonicalizationWorkerRuntime(decision_provider=models, storage=storage)
+    runtime.run_next_candidate()
+    pending = EventCandidate.objects.get(status=CandidateStatus.READY)
+    EventCandidate.objects.create(
+        extraction_run=pending.extraction_run,
+        source_representation=pending.source_representation,
+        candidate_index=1,
+        schema_version=pending.schema_version,
+        extracted_payload=pending.extracted_payload,
+        effective_payload=pending.effective_payload,
+        title="Committee recruitment",
+        status=CandidateStatus.BLOCKED,
+    )
+
+    runtime.run_next_candidate()
+
+    context = models.canonicalization_contexts[-1]
+    assert context["event_candidate"]["id"] == pending.pk
+    assert context["other_items_in_post"] == ["Committee recruitment"]
+
+
 def test_long_post_history_keeps_the_first_and_most_recent_posts(tmp_path, monkeypatch) -> None:
     monkeypatch.setattr("ingestion.canonicalization.decisions.context.HISTORY_POST_LIMIT", 2)
     models = FakeModels()

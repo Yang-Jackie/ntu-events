@@ -47,6 +47,28 @@ LocalTime = Annotated[
 ]
 
 
+# Shared by the extraction and canonicalization prompts. LocalTime's pattern enforces the format.
+TIME_RULE = (
+    "Dates and times are Singapore local (Asia/Singapore, UTC+08:00). Convert a time only when the "
+    "source names another timezone, and move the date if it rolls over: 20:00 UTC is 04:00 the "
+    "next day. Work out relative dates from published_at."
+)
+CLOSING_DATE_RULE = (
+    "A closing date is when sign-ups end. The end of an early-bird or other limited offer is not a "
+    "closing date, so put it in notes."
+)
+# Decides what is one Event with several occurrences and what is several Events.
+SERIES_RULE = """\
+- Activities that share one registration are occurrences of one Event, titled after the whole series
+  or programme and never after one session. A general website is not a shared registration, and
+  neither is a link reused for a new edition.
+- Otherwise, each workshop, talk, or episode in a series is its own Event. Its title names both the
+  series and that session, such as "AI Workshop Series: Computer Vision".
+- Parts of one thing are occurrences of one Event even when they have separate registrations or
+  none: rounds or days of a competition, a programme that students join as a whole, or the same
+  activity on different days."""
+
+
 class TimePrecision(StrEnum):
     EXACT = "EXACT"
     APPROXIMATE = "APPROXIMATE"

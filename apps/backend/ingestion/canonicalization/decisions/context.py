@@ -35,6 +35,11 @@ def build_canonicalization_context(
             "effective_payload": payload.model_dump(mode="json"),
         },
         "raw_document": raw_document,
+        "other_items_in_post": list(
+            candidate.extraction_run.candidates.exclude(pk=candidate.pk)
+            .exclude(title="")
+            .values_list("title", flat=True)
+        ),
         "possible_matches": [
             {**record, "post_history": event_post_history(record["event_id"], candidate, storage)}
             for record in match_snapshot

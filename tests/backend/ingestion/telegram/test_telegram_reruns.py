@@ -60,6 +60,36 @@ def test_unchanged_messages_do_not_create_duplicate_candidates_or_model_calls(tm
     assert EventCandidate.objects.count() == 12
 
 
+def test_extraction_receives_the_channel_posts_published_before_each_batch(tmp_path) -> None:
+    source = make_source()
+    other_source = make_source(name="Other channel")
+    storage = LocalRawContentStorage(tmp_path)
+    messages = [
+        replace(message, published_at=datetime(2026, 8, 1, 9, message.message_id, tzinfo=UTC))
+        for message in fixture_messages()[:12]
+    ]
+    texts = [message.text for message in messages]
+
+    def ingest(target, batch):
+        models = FakeModels()
+        enqueue = enqueue_sources([target], trigger=IngestionTrigger.COMMAND)
+        job = claim_job(enqueue.jobs[0].pk, "test-worker")
+        TelegramTextPipeline(fetcher=FakeFetcher(batch), models=models, storage=storage).execute(
+            job
+        )
+        return models.context_texts
+
+    assert ingest(other_source, messages[:1]) == {"1": []}
+    # A full import sends posts in batches of five, and each batch sees the five before it.
+    assert ingest(source, messages[:7]) == {"1": [], "6": texts[:5]}
+    # A daily import sends the new post alone, so the stored posts give it context.
+    assert ingest(source, messages[7:8]) == {"8": texts[2:7]}
+    # An edited old post and a new post in one batch each bring the posts before them.
+    edited = replace(messages[1], text="Edited", content_hash="e" * 64)
+    unchanged = messages[2:8]
+    assert ingest(source, [edited, *unchanged, messages[8]]) == {"2": [texts[0], *texts[3:8]]}
+
+
 def test_reference_catalog_changes_do_not_invalidate_cached_extraction(tmp_path) -> None:
     source = make_source()
     messages = fixture_messages()

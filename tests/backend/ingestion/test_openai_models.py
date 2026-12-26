@@ -7,6 +7,7 @@ from unittest.mock import Mock
 import httpx
 import pytest
 from ingestion.canonicalization.decisions.provider import (
+    CANONICALIZATION_CHECKLIST,
     CANONICALIZATION_PROMPT,
     CANONICALIZATION_PROMPT_VERSION,
     OpenAICanonicalizationDecisionProvider,
@@ -14,8 +15,14 @@ from ingestion.canonicalization.decisions.provider import (
 from ingestion.canonicalization.worker import CanonicalizationWorkerRuntime
 from ingestion.contracts import (
     CANONICALIZATION_OUTPUT_SCHEMA_VERSION,
+    CLOSING_DATE_RULE,
+    DESCRIPTION_RULE,
+    NOTES_RULE,
+    SERIES_RULE,
+    TIME_RULE,
     CanonicalizationAction,
     CanonicalizationDecision,
+    EventCandidatePayload,
 )
 from ingestion.errors import ModelTimeoutError
 from ingestion.model_outputs import ModelOutputError, prompt_cache_key
@@ -30,13 +37,21 @@ from ingestion.pipelines.telegram.contracts import (
     ScreeningLabel,
 )
 from ingestion.pipelines.telegram.model_client import (
+    EXTRACTION_CHECKLIST,
     EXTRACTION_PROMPT,
     EXTRACTION_PROMPT_VERSION,
+    OPPORTUNITY_RULE,
+    SCREENING_PROMPT,
     SCREENING_PROMPT_VERSION,
     OpenAITelegramModels,
 )
 from ingestion.pipelines.telegram.pipeline import TelegramTextPipeline
-from ingestion.reference_data import candidate_reference_data_hash, canonical_json
+from ingestion.reference_data import (
+    ORGANIZER_RULE,
+    VENUE_RULE,
+    candidate_reference_data_hash,
+    canonical_json,
+)
 from openai import APITimeoutError
 
 
@@ -116,9 +131,13 @@ def test_model_calls_send_verbosity_inside_text_configuration(monkeypatch, effor
     }
     assert extraction_call.kwargs["prompt_cache_options"] == {"mode": "explicit"}
     extraction_system_prompt = extraction_call.kwargs["input"][0]["content"]
-    assert "separate start_time and end_time" in extraction_system_prompt
-    assert "building-level venue as a" in extraction_system_prompt
-    assert 'wording such as "near", "beside", or "opposite"' in extraction_system_prompt
+    assert extraction_system_prompt == EXTRACTION_PROMPT
+    # Trusted rules stay out of the untrusted post content.
+    assert extraction_call.kwargs["input"][3] == {
+        "role": "developer",
+        "content": EXTRACTION_CHECKLIST,
+    }
+    assert "context_posts" not in extraction_prompt
     assert parse.call_args_list[0].kwargs["reasoning"] == {
         "effort": efforts.get("screening_reasoning_effort", "low")
     }
@@ -160,11 +179,11 @@ def test_canonicalization_decision_provider_is_source_neutral(monkeypatch, effor
     assert call.kwargs["text_format"] is CanonicalizationDecision
     assert call.kwargs["reasoning"] == {"effort": efforts.get("reasoning_effort", "medium")}
     assert call.kwargs["text"] == {"verbosity": "low"}
-    system_prompt = call.kwargs["input"][0]["content"]
-    assert "Singapore local time" in system_prompt
-    assert "NEVER convert them again" in system_prompt
-    assert "building-level venue as a fallback" in system_prompt
-    assert 'wording such as "near", "beside"' in system_prompt
+    assert call.kwargs["input"][0]["content"] == CANONICALIZATION_PROMPT
+    assert call.kwargs["input"][3] == {
+        "role": "developer",
+        "content": CANONICALIZATION_CHECKLIST,
+    }
     catalog_block = call.kwargs["input"][1]["content"][0]
     assert json.loads(catalog_block["text"]) == {"catalog": catalog}
     assert catalog_block["prompt_cache_breakpoint"] == {"mode": "explicit"}
@@ -181,45 +200,47 @@ def test_canonicalization_decision_provider_is_source_neutral(monkeypatch, effor
     )
 
 
-@pytest.mark.parametrize(
-    "prompt", [EXTRACTION_PROMPT, CANONICALIZATION_PROMPT], ids=["extraction", "canonicalization"]
-)
-def test_model_prompts_require_singapore_wall_clock_times(prompt) -> None:
-    # Line wrapping should not break checks for the shared formatting instructions.
-    prompt = " ".join(prompt.split())
-    assert "Singapore local time (Asia/Singapore, UTC+08:00)" in prompt
-    assert "explicitly non-Singapore source times" in prompt
-    assert "adjust the associated date on rollover" in prompt
-    assert "Every non-null time MUST be a plain HH:MM:SS wall-clock value" in prompt
-    assert "NEVER emit Z, +08:00, +00:00," in prompt
-    assert "or ANY offset or timezone suffix. No exceptions." in prompt
-    assert "6pm -> 18:00:00" in prompt
-    assert "10:00 UTC -> 18:00:00" in prompt
-    assert "20:00 UTC -> 04:00:00 on the following date" in prompt
-    assert "18:00+08:00 -> 18:00:00" in prompt
-    assert "without timezone conversion" not in prompt
-
-
-def test_extraction_prompt_distinguishes_foreign_timezones_from_local_clock_values() -> None:
-    prompt = " ".join(EXTRACTION_PROMPT.split())
-    assert "for explicitly non-Singapore source times, convert it to Singapore local time" in prompt
+def test_prompts_share_one_copy_of_each_rule() -> None:
+    for rule in (SERIES_RULE, CLOSING_DATE_RULE, TIME_RULE, VENUE_RULE, ORGANIZER_RULE):
+        assert EXTRACTION_PROMPT.count(rule) == CANONICALIZATION_PROMPT.count(rule) == 1
+    for rule in (DESCRIPTION_RULE, NOTES_RULE):
+        assert CANONICALIZATION_PROMPT.count(rule) == 1
     assert (
-        "for all other times (explicitly stated in Singapore local time or with no timezone)"
-        in prompt
+        SCREENING_PROMPT.count(OPPORTUNITY_RULE) == EXTRACTION_PROMPT.count(OPPORTUNITY_RULE) == 1
     )
-    assert (
-        "fill the corresponding time field with that exact wall-clock value (NO SUFFIX)" in prompt
-    )
-    assert "Resolve relative dates using published_at" in prompt
+    # Extraction receives these two through the answer format instead.
+    fields = EventCandidatePayload.model_json_schema()["properties"]
+    assert fields["description"]["description"].startswith(DESCRIPTION_RULE)
+    assert fields["notes"]["description"] == NOTES_RULE
 
 
-def test_canonicalization_prompt_preserves_already_normalized_clock_values() -> None:
-    prompt = " ".join(CANONICALIZATION_PROMPT.split())
-    assert "otherwise treat source times as Singapore local" in prompt
+def test_time_rule_converts_only_stated_foreign_timezones() -> None:
+    rule = " ".join(TIME_RULE.split())
+    assert "Convert a time only when the source names another timezone" in rule
+    assert "move the date if it rolls over" in rule
     assert (
-        "Candidate and canonical times are already Singapore local; NEVER convert them again"
-        in prompt
+        "Candidate and Event times are already Singapore local, so never convert them"
+        in " ".join(CANONICALIZATION_PROMPT.split())
     )
+
+
+def test_context_posts_are_sent_apart_from_the_messages_to_extract() -> None:
+    parse = Mock(
+        return_value=_response(
+            ExtractionBatch(results=[ExtractedMessage(message_identity="2", events=[])])
+        )
+    )
+    models = object.__new__(OpenAITelegramModels)
+    models.extraction_model = "gpt-5-mini"
+    models.extraction_reasoning_effort = "medium"
+    models.client = SimpleNamespace(responses=SimpleNamespace(parse=parse))
+    context_posts = [{"published_at": "2026-08-10T18:00:00+08:00", "text": "Gala tickets are out"}]
+
+    models.extract([_message(2)], reference_data={}, context_posts=context_posts)
+
+    content = json.loads(parse.call_args.kwargs["input"][2]["content"])
+    assert content["context_posts"] == context_posts
+    assert [message["message_identity"] for message in content["messages"]] == ["2"]
 
 
 @pytest.mark.parametrize(

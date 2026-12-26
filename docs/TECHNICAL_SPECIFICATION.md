@@ -243,8 +243,8 @@ references so registrations can identify their intended occurrence.
 
 Extraction receives a snapshot of supported classifications, venues, and organizers.
 Classifications are categories, topics, and perks. The descriptions stored with
-the category and perk codes tell both models when to use them, so change a
-definition there and not in a prompt. The model may suggest those values, while
+the codes tell both models when to use them, so change a definition there and
+not in a prompt. The model may suggest those values, while
 unmatched venue and organizer wording and unsupported codes remain available for
 review. Model suggestions do not create or modify trusted
 canonical records. When source wording or a recognized location code
@@ -257,7 +257,26 @@ only as a nearby landmark; those cases remain unresolved and reviewable.
 Extraction and canonicalization place their stable reference catalog behind an
 explicit provider cache boundary and send source- or candidate-specific evidence
 after that boundary. This lets repeated calls reuse the catalog without writing
-each dynamic suffix into the prompt cache.
+each dynamic suffix into the prompt cache. A short checklist follows the source
+content in both calls, because the catalog separates that content from the
+instructions.
+
+Extraction sends the first batch of a job alone and the rest in parallel. The
+first call stores the reference catalog in the provider's prompt cache, so the
+others do not pay the full price for it. If the first batch fails, the rest still run.
+
+Rules that several prompts need have one definition in code: `SERIES_RULE`,
+`TIME_RULE`, `CLOSING_DATE_RULE`, `DESCRIPTION_RULE`, and `NOTES_RULE` in the
+contracts, `VENUE_RULE` and `ORGANIZER_RULE` beside the reference catalog, and
+`OPPORTUNITY_RULE` for screening and extraction. Change a rule there, not in one
+prompt.
+
+Extraction also receives up to five channel posts published before each post in
+the batch, as `context_posts`. A short post such as "last hour!" often makes
+sense only with them, and in daily use a new post can be the only one in its
+batch. The model may take an event's name from a context post, but no other fact,
+and it creates no candidates from them. Posts that screening rejected are not
+stored, so they are not included.
 
 Candidate schemas and extraction instructions are versioned so changed
 semantics can be reprocessed safely.
@@ -273,10 +292,25 @@ Short separate fields hold who can take part (`audience_notes`) and what it cost
 (`price`). Both stay empty unless the source states them. A registration has its
 own status, set to CLOSED, FULL, or OPEN only when the source says so. A sign-up
 or application period belongs to a registration, not to an occurrence, so
-recruitment usually has no occurrence.
+recruitment usually has no occurrence. The end of an early-bird or other limited
+offer is a note, not the registration's closing date.
 
 The screening and extraction prompts apply the
 [product definition of an event](BUSINESS_REQUIREMENTS.md#3-what-counts-as-an-event).
+Screening keeps a post that only changes an announced event, such as closed
+sign-ups or a new room. A recruitment post also yields the event it recruits for
+only when it gives that event's date or a way to sign up to attend it.
+
+Extraction and reconciliation use the same product rule for
+[a series and its sessions](BUSINESS_REQUIREMENTS.md#3-what-counts-as-an-event).
+Extraction creates one candidate for each session that is its own event.
+Reconciliation matches such a session only to its own Event, not to the series or
+another session. One post updates one Event per candidate, so a post about a
+whole series that was split updates at most one of its Events.
+
+Extraction labels a post that assumes readers already know the event as a
+follow-up. The label matters: matching compares follow-ups with the channel's
+recent Events.
 
 Telegram link targets and their visible labels remain part of the raw source
 observation even when Telegram stores them outside the message text. They are
@@ -486,8 +520,10 @@ false matches show that adjustment is needed.
 
 No qualifying match creates an ADD plan automatically, including for sparse
 follow-ups. When matches exist, the reconciliation model receives the
-candidate payload, raw source document, current catalog, and complete snapshots
-of up to five possible Events. It must choose exactly one ADD, UPDATE, or
+candidate payload, raw source document, titles of the other candidates from the
+same post, current catalog, and complete snapshots of up to five possible Events.
+It decides about that one candidate, because each of the others gets its own
+decision. It must choose exactly one ADD, UPDATE, or
 LINK_ONLY action against at most one Event. Multiple matches are alternatives,
 never several mutation targets. For ADD the model returns only the choice and its
 reasoning: the backend builds every new Event from the candidate, with or without
@@ -719,9 +755,9 @@ to the occurrence because different sessions of one event may differ.
 
 Extracted candidate times and canonicalization-proposal times are stored as
 Singapore local wall-clock values without a UTC offset or timezone suffix.
-Both model prompts require non-null event and registration times as `HH:MM:SS`
-with no suffix. Their generated output schemas enforce that form with a bounded
-string pattern and permit null. They deliberately omit JSON Schema `format:
+The generated output schemas for extraction and canonicalization require non-null
+times as `HH:MM:SS` with no suffix, using a bounded string pattern, and permit
+null. The prompts do not repeat the format. The schemas deliberately omit JSON Schema `format:
 time`, whose RFC 3339 timezone-bearing representation conflicts with local
 wall-clock generation. Runtime parsing still uses Python time values and the
 offset checks below; the narrower generation schema does not rewrite retained

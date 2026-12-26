@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Sequence
 from datetime import UTC, date, datetime, time
 from pathlib import Path
 
@@ -58,6 +59,7 @@ class FakeModels:
     def __init__(self):
         self.screening_batch_sizes: list[int] = []
         self.extraction_batch_sizes: list[int] = []
+        self.context_texts: dict[str, list[str]] = {}
         self.reference_data_snapshots: list[dict] = []
         self.response_count = 0
         self.canonicalization_contexts: list[dict] = []
@@ -87,9 +89,11 @@ class FakeModels:
         messages: list[TelegramMessage],
         *,
         reference_data: dict,
+        context_posts: Sequence[dict] = (),
     ) -> ModelResult[ExtractionBatch]:
         self.extraction_batch_sizes.append(len(messages))
         self.reference_data_snapshots.append(reference_data)
+        self.context_texts[messages[0].identity] = [post["text"] for post in context_posts]
         venue_id = reference_data["venues"][0]["id"]
         return self._result(
             ExtractionBatch(
@@ -156,11 +160,12 @@ class FirstExtractionBatchFails(FakeModels):
         messages: list[TelegramMessage],
         *,
         reference_data: dict,
+        context_posts: Sequence[dict] = (),
     ) -> ModelResult[ExtractionBatch]:
         if messages[0].message_id == 1:
             self.extraction_batch_sizes.append(len(messages))
             raise RuntimeError("temporary provider failure")
-        return super().extract(messages, reference_data=reference_data)
+        return super().extract(messages, reference_data=reference_data, context_posts=context_posts)
 
 
 class ScreeningFails(FakeModels):
@@ -175,6 +180,7 @@ class BusinessIssueModels(FakeModels):
         messages: list[TelegramMessage],
         *,
         reference_data: dict,
+        context_posts: Sequence[dict] = (),
     ) -> ModelResult[ExtractionBatch]:
         message = messages[0]
         venue_id = reference_data["venues"][0]["id"]
@@ -212,6 +218,7 @@ class StructuralOutputFails(FakeModels):
         messages: list[TelegramMessage],
         *,
         reference_data: dict,
+        context_posts: Sequence[dict] = (),
     ) -> ModelResult[ExtractionBatch]:
         raise ModelOutputError(
             "OpenAI response was incomplete: max_output_tokens",
@@ -229,9 +236,9 @@ class ConcurrentEventEditModels(FakeModels):
         return super().decide(context)
 
 
-def make_source() -> Source:
+def make_source(name: str = "Test Telegram channel") -> Source:
     return Source.objects.create(
-        name="Test Telegram channel",
+        name=name,
         source_type=SourceType.PUBLIC_CHANNEL,
         base_url="https://t.me/test_channel",
         adapter_key="telegram_text",

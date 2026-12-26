@@ -9,6 +9,28 @@ from events.models import EventCategory, EventPerk, EventTopic
 from organizers.models import Organizer
 from venues.models import VenueAlias, reviewed_venues
 
+# How both models choose from the venue and organizer lists built below.
+VENUE_RULE = """For each physical location, choose the most specific listed venue that the wording
+supports, even when the wording differs from a listed name or alias. If the source clearly names a
+building but its room or space is not listed, use that building's own venue: "Hall 11 Reading Room"
+becomes Hall 11 when no such room is listed. Do not infer a building from the channel, from vague
+wording such as "on campus", or from a landmark in wording such as "near", "beside", or "opposite".
+Never substitute a similarly named room in another building. When nothing fits, leave the venue IDs
+empty. Always keep the complete source wording as the raw location, and quote a short, contiguous
+passage from the source in venue_source_excerpt, or null if there is none."""
+
+ORGANIZER_RULE = """Organizers are groups and organizations with a stated role that is useful to
+readers, such as a host, partner, sponsor, or club coordinating team applications. Never list an
+individual, email address, or @handle; a notable speaker belongs in the description. Describe the
+actual role. Set is_primary on at most one organizer: the group that runs the event, never a
+sponsor, partner, speaker, or exhibitor. Leave it false on all of them when that is unclear.
+Give the name as written and a short, exact source_excerpt. Choose the listed organizer ID that the
+wording supports in context, even when it differs from a listed name, and leave the ID null when
+none fits. source_organizer_id is the channel's registered owner. When an original post says "we" or
+"our" about running or coordinating the event, that owner has the role: use its ID, quote that
+wording, and leave the name null if the post gives none. A forwarded post or the channel name alone
+does not show that a group takes part."""
+
 
 def build_candidate_reference_data() -> dict[str, Any]:
     return {

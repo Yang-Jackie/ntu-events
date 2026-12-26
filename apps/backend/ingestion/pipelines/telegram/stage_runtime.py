@@ -52,6 +52,7 @@ def run_batches[ParsedT: BaseModel](
     call: Callable[[list[TelegramMessage]], ModelResult[ParsedT]],
     storage: RawContentStorage,
     reference_data: dict[str, Any] | None = None,
+    first_batch_alone: bool = False,
     on_success: Callable[[BatchOutcome[ParsedT], ModelInvocation], None],
     on_final_failure: Callable[[BatchOutcome[ParsedT], ModelInvocation], None],
 ) -> None:
@@ -85,6 +86,8 @@ def run_batches[ParsedT: BaseModel](
                 batch,
                 started_at,
             )
+            if first_batch_alone and next_index == 0:
+                wait(futures)
             next_index += 1
         while futures:
             completed, _pending = wait(futures, return_when="FIRST_COMPLETED")

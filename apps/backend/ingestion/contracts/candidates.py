@@ -16,7 +16,28 @@ from .common import (
     TimePrecision,
 )
 
-CANDIDATE_SCHEMA_VERSION = "event-candidate-v5"
+CANDIDATE_SCHEMA_VERSION = "event-candidate-v6"
+
+# Extraction reads these as field descriptions, and the canonicalization prompt repeats them.
+DESCRIPTION_RULE = (
+    "A stable summary of what the event or opportunity is and what taking part offers, for a "
+    "student deciding whether to go or apply. At most three sentences and 60 words, in active "
+    "voice and without filler such as 'will be provided'. Lead with what happens, then what "
+    "students get or need: which food, prizes, certificates, swag, or funding, prerequisites, what "
+    "to bring, capacity limits, and recurrence given without dates, such as 'every Thursday during "
+    "term'. Never repeat the title or what other fields hold: dates, times, venues, prices, "
+    "eligibility, and sign-up deadlines. Leave time-bound notices to notes. Write only what the "
+    "source supports, and never mention what it omits."
+)
+NOTES_RULE = (
+    "Current time-bound notices that help a student take part but may soon stop being true: entry "
+    "or day-of logistics, ticket availability such as a flash sale, and time-limited offers such "
+    "as a giveaway tomorrow for those who missed the event. At most two sentences and 40 words. "
+    "State times absolutely using published_at; never write now, today, tonight, or tomorrow. "
+    "Closed, full, or extended sign-ups belong to registrations. A post that only reports progress "
+    "or a wrap-up, such as started, ended, out of stock, a delivery arriving, or tickets sold so "
+    "far, or that holds only banter or promotion, gives no notice."
+)
 
 
 class CandidateOccurrence(StrictModel):
@@ -64,48 +85,15 @@ class CandidateRegistration(StrictModel):
     )
 
 
-class CandidateEvidence(StrictModel):
-    field: str
-    source_path: str
-    value: str
-
-
 class EventCandidatePayload(StrictModel):
-    schema_version: Literal["event-candidate-v5"] = CANDIDATE_SCHEMA_VERSION
+    schema_version: Literal["event-candidate-v6"] = CANDIDATE_SCHEMA_VERSION
     observation_type: ObservationType = ObservationType.UNKNOWN
     title: str | None = Field(default=None, max_length=500)
     description: str | None = Field(
         default=None,
-        description=(
-            "Stable summary of what the event or opportunity is and what taking part offers, for "
-            "a student deciding whether to go or apply. At most three sentences and 60 words. "
-            "Lead with what happens, then what students get: which food, prizes, certificates, "
-            "swag, or funding, prerequisites, what to bring, capacity limits. State recurrence "
-            "in prose when the source gives a cadence rather than dates, for example 'every "
-            "Thursday during term', since occurrences holds only explicitly dated sessions. "
-            "Never restate the title, or dates, times, venues, prices, eligibility, and "
-            "registration deadlines already carried by other fields. Leave time-bound notices "
-            "to notes. Never mention what the source omits; write nothing instead, and leave "
-            "genuine uncertainty to ambiguities. Pack related facts into one clause or a comma "
-            "list rather than a sentence each, stay in active voice, and cut filler such as "
-            "'will be provided' or 'participants can'. Write only what the source supports; "
-            "never invent, pad, or infer."
-        ),
+        description=f"{DESCRIPTION_RULE} Leave genuine uncertainty to ambiguities.",
     )
-    notes: str | None = Field(
-        default=None,
-        description=(
-            "Current time-bound notices that help a student attend but may soon stop being "
-            "true: entry or day-of logistics, ticket availability such as a flash sale, and "
-            "one-off or time-limited offers such as a giveaway tomorrow for those who missed the "
-            "event. Closed, full, or extended sign-ups belong to registrations. At most two "
-            "sentences and 40 words. State times absolutely using published_at; never write now, "
-            "today, tonight, or tomorrow. Null when the message only reports progress or a "
-            "wrap-up, such as started, ended, out of stock, a delivery arriving, or tickets sold "
-            "so far, or holds only banter or promotion. Never restate description or other "
-            "fields; write only what the source supports."
-        ),
-    )
+    notes: str | None = Field(default=None, description=NOTES_RULE)
     occurrences: list[CandidateOccurrence] = Field(default_factory=list)
     organizers: list[CandidateOrganizer] = Field(default_factory=list)
     registrations: list[CandidateRegistration] = Field(default_factory=list)
@@ -122,7 +110,7 @@ class EventCandidatePayload(StrictModel):
         description=(
             "What taking part costs, only when the source states it, as a short phrase such as "
             "'$18', '$10 for members, $15 for others', or 'Free'. Null when the source gives no "
-            "price; never assume that it is free."
+            "price."
         ),
     )
     categories: list[str] = Field(
@@ -135,9 +123,11 @@ class EventCandidatePayload(StrictModel):
     )
     perks: list[str] = Field(
         default_factory=list,
-        description="Perk codes the source clearly offers. Empty when it offers none.",
+        description=(
+            "Every perk code the source offers. Food, drinks, gifts, prizes, and draws count even "
+            "when they are mentioned only in passing."
+        ),
     )
     source_url: str | None = None
-    evidence: list[CandidateEvidence] = Field(default_factory=list)
     ambiguities: list[str] = Field(default_factory=list)
     overall_confidence: float | None = Field(default=None, ge=0, le=1)

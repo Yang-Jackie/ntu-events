@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-from functools import partial
-
 from django.db import transaction
 from sources.models import ProcessingStatus
 
 from ingestion.candidates.service import create_extracted_candidate
 from ingestion.contracts import EventCandidatePayload
 from ingestion.jobs.service import heartbeat
+from ingestion.model_outputs import ModelResult
 from ingestion.models import (
     ExtractionRun,
     ExtractionStatus,
@@ -15,8 +14,13 @@ from ingestion.models import (
     ModelInvocation,
     ModelInvocationStage,
 )
+from ingestion.pipelines.telegram.adapter import TelegramMessage
 from ingestion.pipelines.telegram.contracts import EXTRACTION_SCHEMA_VERSION, ExtractionBatch
-from ingestion.pipelines.telegram.documents import MessageWork
+from ingestion.pipelines.telegram.documents import (
+    MessageWork,
+    context_post,
+    stored_posts_before,
+)
 from ingestion.pipelines.telegram.model_client import (
     EXTRACTION_PROMPT_VERSION,
     TelegramModels,
@@ -29,6 +33,7 @@ from ingestion.reference_data import (
 
 TELEGRAM_EXTRACTOR_TYPE = "telegram-llm"
 TELEGRAM_EXTRACTOR_VERSION = "telegram-m4a-v3"
+CONTEXT_POST_LIMIT = 5
 
 
 def extract_messages(
@@ -45,6 +50,8 @@ def extract_messages(
 
     reference_data = build_candidate_reference_data()
     reference_data["source_organizer_id"] = job.source.organization_id
+    # Screening finishes its batches in any order.
+    relevant = sorted(relevant, key=lambda item: item.message.message_id)
     pending: list[MessageWork] = []
     for item in relevant:
         if item.raw_document is None:
@@ -67,6 +74,27 @@ def extract_messages(
     if not pending:
         return set(), 0, 0
     by_identity = {item.message.identity: item for item in pending}
+    # Collected before the thread pool starts, so that its threads need no database access.
+    posts = stored_posts_before(relevant[0].message, job, storage, limit=CONTEXT_POST_LIMIT)
+    first_position = len(posts)
+    posts += [context_post(item.message.published_at, item.message.text) for item in relevant]
+    positions = {
+        item.message.identity: position for position, item in enumerate(relevant, first_position)
+    }
+
+    def extract(batch: list[TelegramMessage]) -> ModelResult[ExtractionBatch]:
+        in_batch = {positions[message.identity] for message in batch}
+        before = {
+            position
+            for end in in_batch
+            for position in range(max(end - CONTEXT_POST_LIMIT, 0), end)
+        }
+        return models.extract(
+            batch,
+            reference_data=reference_data,
+            context_posts=[posts[position] for position in sorted(before - in_batch)],
+        )
+
     failure_ids: set[str] = set()
     candidates_created = 0
     items_extracted = 0
@@ -147,9 +175,11 @@ def extract_messages(
         model_name=models.extraction_model,
         prompt_version=EXTRACTION_PROMPT_VERSION,
         schema_version=EXTRACTION_SCHEMA_VERSION,
-        call=partial(models.extract, reference_data=reference_data),
+        call=extract,
         storage=storage,
         reference_data=reference_data,
+        # The first call caches the reference lists, so the others pay about a tenth for them.
+        first_batch_alone=True,
         on_success=success,
         on_final_failure=failed,
     )

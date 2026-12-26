@@ -60,9 +60,16 @@ volunteering, and sports sessions. They also include free food and giveaways,
 recruitment for committees, teams, and projects, internships and scholarships,
 elections, and item collection.
 
-A named lecture, conference, or workshop with multiple advertised sessions
-counts as one event. Its sessions are occurrences of that event, including
-sessions with their own labels, dates, locations, or registration details.
+Some events have several sessions, and some announcements describe several events:
+
+- Activities that share one registration are sessions of one event, named after
+  the whole series or programme. A general website does not count as a shared
+  registration, and a new edition is always a new event.
+- Otherwise, each workshop, talk, or episode in a series is its own event, named
+  after both the series and that session.
+- Parts of one thing stay in one event even with separate registrations or none:
+  rounds or days of a competition, a programme that students join as a whole, or
+  the same activity on different days.
 
 The following boundaries apply:
 
