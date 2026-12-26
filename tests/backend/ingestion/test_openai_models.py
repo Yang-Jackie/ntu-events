@@ -91,7 +91,7 @@ def test_model_calls_send_verbosity_inside_text_configuration(monkeypatch, effor
     )
 
     models.screen([message])
-    reference_data = {"classifications": {"formats": []}, "venues": []}
+    reference_data = {"classifications": {"categories": []}, "venues": []}
     models.extract([message], reference_data=reference_data)
 
     for call in parse.call_args_list:
@@ -308,7 +308,7 @@ def test_incomplete_response_raises_error_with_raw_provider_artifact() -> None:
 def test_extraction_prompt_uses_an_explicit_stable_catalog_cache_boundary() -> None:
     reference_data = {
         "venues": [{"name": "LT1", "id": 1, "aliases": ["lt 1"]}],
-        "classifications": {"formats": [{"code": "TALK", "label": "Talk"}]},
+        "classifications": {"categories": [{"code": "LEARN", "label": "Learn"}]},
     }
     batches = ([_message(1), _message(2)], [_message(3)])
     parse = Mock(

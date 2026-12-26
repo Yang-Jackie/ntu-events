@@ -14,12 +14,27 @@ that behavior across page boundaries rather than implying complete coverage.
 
 ## Time and registration discovery (Milestone 8, if selected)
 
-The list API filters by date, not minute/hour windows or registration status.
-Detail provides registration timing and status where supplied; capacity status
-is retained source information, not a live availability feed. If the design uses
-these capabilities, agree handling of unknown or stale facts and any needed API
-changes. Avoid inferring that an event is ongoing or registration is open solely
-from a partial schedule or the presence of a link.
+The list API filters by date, not minute/hour windows, so it cannot answer "what
+is on now". `registration_open` finds sign-ups that are not known to be closed,
+as defined in the
+[technical specification](TECHNICAL_SPECIFICATION.md#10-current-api-and-web-behavior);
+sources rarely say when a sign-up closes, so present it as likely open. Avoid
+inferring that an event is ongoing from a partial schedule.
+
+Events with no session, such as recruitment, sort last and disappear when a date
+filter applies, including the default "from today". The prototype shows them only
+under open sign-ups or with past events included. Decide where they belong, and
+whether to order them by deadline.
+
+## Event labels changed (Milestone 8)
+
+The API replaced `formats`, `purposes`, and `audiences` with `categories` and
+`perks`, shortened `topics`, and added `price`. `audience_notes` now says who can
+go. `image_reference`, `capacity_status`, `registration_type`, and the
+registration's `time_precision` are gone. Designs built on the old fields need
+updating. [Business requirements](BUSINESS_REQUIREMENTS.md#5-discovery-experience)
+list the labels; a suggested filter row is Free food, Learn, Compete, Career,
+Fun, Apply & Join, and Community, with the rest under "More".
 
 ## Organizer byline (Milestone 8)
 

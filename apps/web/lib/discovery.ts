@@ -9,10 +9,9 @@ export type SelectOption = {
 };
 
 export type DiscoveryFacets = {
-  formats: SelectOption[];
+  categories: SelectOption[];
   topics: SelectOption[];
-  purposes: SelectOption[];
-  audiences: SelectOption[];
+  perks: SelectOption[];
   buildings: SelectOption[];
 };
 
@@ -40,11 +39,16 @@ export function eventQuery(params: SearchParamRecord): EventListQuery {
   const search = first(params.q)?.trim();
   if (search) query.q = search.slice(0, 200);
 
+  const registrationOpen = first(params.registration_open) === "1";
+  if (registrationOpen) query.registration_open = true;
+
   const includePast = first(params.include_past) === "1";
   const dateFrom = first(params.date_from);
   const dateTo = first(params.date_to);
-  if (!includePast)
-    query.date_from = validDate(dateFrom) ? dateFrom : singaporeToday();
+  if (!includePast && validDate(dateFrom)) query.date_from = dateFrom;
+  // Many open sign-ups have no session, so a default start date would hide them.
+  else if (!includePast && !registrationOpen)
+    query.date_from = singaporeToday();
   if (validDate(dateTo) && (!query.date_from || query.date_from <= dateTo)) {
     query.date_to = dateTo;
   }
@@ -53,7 +57,7 @@ export function eventQuery(params: SearchParamRecord): EventListQuery {
   if (attendanceMode && attendanceModes.has(attendanceMode)) {
     query.attendance_mode = attendanceMode as EventListQuery["attendance_mode"];
   }
-  for (const key of ["format", "topic", "purpose", "audience"] as const) {
+  for (const key of ["category", "topic", "perk"] as const) {
     const value = first(params[key])?.trim();
     if (value) query[key] = value.slice(0, 80);
   }
@@ -89,9 +93,7 @@ export function pathWith(
 }
 
 export function buildFacets(events: EventListItem[]): DiscoveryFacets {
-  const classifications = (
-    key: "formats" | "topics" | "purposes" | "audiences",
-  ) => {
+  const classifications = (key: "categories" | "topics" | "perks") => {
     const values = new Map<string, string>();
     for (const event of events) {
       for (const item of event[key]) values.set(item.code, item.label);
@@ -110,10 +112,9 @@ export function buildFacets(events: EventListItem[]): DiscoveryFacets {
     }
   }
   return {
-    formats: classifications("formats"),
+    categories: classifications("categories"),
     topics: classifications("topics"),
-    purposes: classifications("purposes"),
-    audiences: classifications("audiences"),
+    perks: classifications("perks"),
     buildings: [...buildings]
       .map(([value, label]) => ({ value, label }))
       .sort(byLabel),

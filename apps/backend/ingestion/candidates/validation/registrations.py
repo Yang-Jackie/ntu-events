@@ -1,4 +1,4 @@
-from ingestion.contracts import CandidateRegistration, RegistrationScope
+from ingestion.contracts import CandidateRegistration, RegistrationScope, RegistrationStatus
 
 from .issues import IssueSeverity, add_issue, validate_optional_url
 
@@ -18,6 +18,7 @@ def validate_registration(
             bool(registration.instructions and registration.instructions.strip()),
             registration.opens_date is not None,
             registration.closes_date is not None,
+            registration.status != RegistrationStatus.UNKNOWN,
         )
     ):
         add_issue(

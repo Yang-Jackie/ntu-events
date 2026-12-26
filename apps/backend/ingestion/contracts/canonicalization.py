@@ -11,13 +11,14 @@ from .common import (
     LocalTime,
     OccurrenceStatus,
     RegistrationScope,
+    RegistrationStatus,
     StrictModel,
     TimePrecision,
 )
 
-CANONICALIZATION_SCHEMA_VERSION = "canonicalization-plan-v4"
+CANONICALIZATION_SCHEMA_VERSION = "canonicalization-plan-v5"
 # Model-facing constraints can evolve without changing the stored proposal version.
-CANONICALIZATION_OUTPUT_SCHEMA_VERSION = "canonicalization-output-v9"
+CANONICALIZATION_OUTPUT_SCHEMA_VERSION = "canonicalization-output-v10"
 
 
 class CanonicalOccurrenceStatus(StrEnum):
@@ -49,15 +50,14 @@ class EventField(StrEnum):
     TITLE = "TITLE"
     DESCRIPTION = "DESCRIPTION"
     NOTES = "NOTES"
-    IMAGE_REFERENCE = "IMAGE_REFERENCE"
     AUDIENCE_NOTES = "AUDIENCE_NOTES"
+    PRICE = "PRICE"
 
 
 class ClassificationKind(StrEnum):
-    FORMAT = "FORMAT"
+    CATEGORY = "CATEGORY"
     TOPIC = "TOPIC"
-    PURPOSE = "PURPOSE"
-    AUDIENCE = "AUDIENCE"
+    PERK = "PERK"
 
 
 class ClassificationOperation(StrEnum):
@@ -91,6 +91,7 @@ class RegistrationField(StrEnum):
     CLOSES_DATE = "CLOSES_DATE"
     CLOSES_TIME = "CLOSES_TIME"
     INSTRUCTIONS = "INSTRUCTIONS"
+    STATUS = "STATUS"
 
 
 class OrganizerField(StrEnum):
@@ -202,6 +203,7 @@ class CanonicalRegistrationValue(StrictModel):
     closes_date: date | None
     closes_time: LocalTime
     instructions: str | None
+    status: RegistrationStatus
 
 
 class CanonicalRegistrationChange(CanonicalObjectChange):
@@ -213,12 +215,11 @@ class CanonicalEventCreate(StrictModel):
     title: str = Field(min_length=1, max_length=500)
     description: str | None
     notes: str | None
-    image_reference: str | None
     audience_notes: str | None
-    formats: list[str]
+    price: str | None
+    categories: list[str]
     topics: list[str]
-    purposes: list[str]
-    audiences: list[str]
+    perks: list[str]
     organizers: list[CanonicalOrganizerValue]
     occurrences: list[CanonicalOccurrenceValue]
     registrations: list[CanonicalRegistrationValue]
@@ -270,7 +271,7 @@ class CanonicalizationDecision(StrictModel):
 class CanonicalizationProposal(CanonicalizationDecision):
     """The complete change a plan stores, including the content of a new Event."""
 
-    schema_version: Literal["canonicalization-plan-v4"] = CANONICALIZATION_SCHEMA_VERSION
+    schema_version: Literal["canonicalization-plan-v5"] = CANONICALIZATION_SCHEMA_VERSION
     add_event: CanonicalEventCreate | None
 
     @model_validator(mode="after")

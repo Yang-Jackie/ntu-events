@@ -242,8 +242,11 @@ use explicit unknown or empty representations. Occurrences have candidate-local
 references so registrations can identify their intended occurrence.
 
 Extraction receives a snapshot of supported classifications, venues, and organizers.
-The model may suggest those values, while unmatched source-grounded values
-remain available for review. Model suggestions do not create or modify trusted
+Classifications are categories, topics, and perks. The descriptions stored with
+the category and perk codes tell both models when to use them, so change a
+definition there and not in a prompt. The model may suggest those values, while
+unmatched venue and organizer wording and unsupported codes remain available for
+review. Model suggestions do not create or modify trusted
 canonical records. When source wording or a recognized location code
 unambiguously identifies a building but the precise room or subvenue is absent
 from the catalog, extraction and canonicalization may use the corresponding
@@ -261,10 +264,19 @@ semantics can be reprocessed safely.
 
 The candidate keeps a stable description of what the event is and what
 attending offers separate from notes. Notes hold current time-bound notices that
-help someone attend: entry logistics, registration, ticket, or capacity status,
-and time-limited offers. They state times absolutely instead of relative words
+help someone attend: entry logistics, ticket availability, and time-limited
+offers. They state times absolutely instead of relative words
 such as "tomorrow". A follow-up that only reports progress or a wrap-up fills
 neither field. Notes count as useful information beyond a title.
+
+Short separate fields hold who can take part (`audience_notes`) and what it costs
+(`price`). Both stay empty unless the source states them. A registration has its
+own status, set to CLOSED, FULL, or OPEN only when the source says so. A sign-up
+or application period belongs to a registration, not to an occurrence, so
+recruitment usually has no occurrence.
+
+The screening and extraction prompts apply the
+[product definition of an event](BUSINESS_REQUIREMENTS.md#3-what-counts-as-an-event).
 
 Telegram link targets and their visible labels remain part of the raw source
 observation even when Telegram stores them outside the message text. They are
@@ -282,7 +294,7 @@ available provider response remain inspectable for diagnosis.
 
 Once an event candidate is structurally interpretable, validation records
 structured issues without discarding it. A candidate is BLOCKED only when its
-title is missing, it contains only a title and no other useful event information,
+title is missing, it contains only a title and categories and no other useful event information,
 occurrence references are duplicated, registration ownership references are
 missing, unknown, or illegal, an occurrence ends before it starts, or a
 registration closes before it opens. Other incomplete or inconsistent optional
@@ -486,12 +498,15 @@ post supports, and lets the later publication win a conflict. An older post may
 add missing details but not replace newer facts. Matching does not use the
 history.
 
-An ADD copies the candidate's description and notes. Reconciliation
+An ADD copies the candidate's description, notes, audience, price, and
+registration status. Reconciliation
 changes the description only when new evidence changes what the Event is or what
 attendees get, and then rewrites it whole instead of appending. It rewrites
 notes to the current state when a new notice arrives, without dates, and clears
 them when no notice remains relevant. A post that only reports progress or a
 wrap-up changes neither field and yields LINK_ONLY when nothing else changes.
+Sign-ups that close, fill up, or reopen change the registration's status instead
+of the notes.
 
 `CanonicalizationPlan` preserves the immutable generated proposal separately
 from its editable effective proposal. ADD carries a complete new Event graph.
@@ -516,7 +531,7 @@ cannot hold, so one of them does not reject the Event. An all-day or date-only o
 time without a start time or end date is dropped. Invalid links and registration
 times without a date are cleared, and a registration left empty is removed. Only
 active classification codes are kept. Each kind with omitted codes, such as a
-purpose code placed under topics, records an
+category code placed under topics, records an
 `UNSUPPORTED_CLASSIFICATION_OMITTED` domain flag listing them. The generated
 proposal keeps the original values.
 
@@ -595,16 +610,16 @@ pending-review, withheld, and archived records remain internal and detail
 lookups for them return not found. Verification state is returned as
 information and does not independently grant visibility.
 
-The list response contains compact Event metadata, classifications, organizers,
-and matching occurrences with schedule, attendance, raw location, venue,
-building, and resolved map-point data. Detail adds descriptive fields, including
-the description and current notes, meeting links, registrations, and public
-source links. It never exposes raw documents,
+The list response contains compact Event metadata, audience, price, categories,
+topics, perks, organizers, registrations, and matching occurrences with schedule,
+attendance, raw location, venue, building, and resolved map-point data. Detail
+adds descriptive fields, including the description and current notes, meeting
+links, and public source links. It never exposes raw documents,
 candidate payloads, model output, or internal workflow records. A venue's own
 point is returned when present; otherwise its building point is used.
 
-The list accepts `q`, `date_from`, `date_to`, `attendance_mode`, `format`,
-`topic`, `purpose`, `audience`, `building`, `bbox`, `ordering`, and `page`.
+The list accepts `q`, `date_from`, `date_to`, `attendance_mode`, `category`,
+`topic`, `perk`, `registration_open`, `building`, `bbox`, `ordering`, and `page`.
 `q` matches titles, descriptions, notes, audience notes, and organizer names,
 including registry aliases and unlinked names.
 Date bounds use occurrence overlap semantics. Occurrence-level filters restrict
@@ -614,6 +629,16 @@ building filter, excludes online-only or unresolved locations. Without a
 physical-location filter, those occurrences remain visible. Ordering is by the
 earliest or latest matching occurrence date with undated Events last, and
 page-number pagination returns 50 Events per page.
+
+`registration_open=true` returns Events with a sign-up that is not known to be
+closed. The sign-up's status must be UNKNOWN or OPEN, any opening time must have
+passed, and any closing time must not have. Without a closing date, it counts as
+open while a session it covers has yet to start, or when the Event has no
+sessions. This is an inference from the announcements, not a live check.
+
+The list leaves out an Event with no occurrence and no registration deadline once
+its latest post is more than 30 days old. The Event is kept, and its detail page
+still works. An Event without a dated source post is not hidden this way.
 
 The current discovery API requires no application login because it is limited
 to published data and Docker Compose binds both Django and PostgreSQL host ports
@@ -692,7 +717,7 @@ time`, whose RFC 3339 timezone-bearing representation conflicts with local
 wall-clock generation. Runtime parsing still uses Python time values and the
 offset checks below; the narrower generation schema does not rewrite retained
 payloads. The model-facing canonicalization schema is versioned separately from
-the stored proposal's `canonicalization-plan-v4` marker so generation changes do
+the stored proposal's `canonicalization-plan-v5` marker so generation changes do
 not invalidate existing plans.
 
 The prompts instruct conversion of explicitly non-Singapore source

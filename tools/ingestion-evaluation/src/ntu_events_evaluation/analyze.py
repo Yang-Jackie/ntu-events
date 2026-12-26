@@ -104,10 +104,11 @@ def review(directory: Path, case_id: str):
                     "notes",
                     "occurrences",
                     "registrations",
-                    "formats",
+                    "audience_notes",
+                    "price",
+                    "categories",
                     "topics",
-                    "purposes",
-                    "audiences",
+                    "perks",
                     "organizers",
                 )
             }

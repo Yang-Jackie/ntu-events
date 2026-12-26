@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
-from ingestion.contracts import CandidateControlledValues, EventCandidatePayload
+from ingestion.contracts import EventCandidatePayload
 from ingestion.models import ValidationStatus
 
 from .issues import IssueSeverity, add_issue, validate_optional_url
@@ -87,11 +87,10 @@ def validate_candidate(
         )
 
     classification_references = reference_data.get("classifications", {})
-    for facet_name, selection in (
-        ("formats", candidate.formats),
+    for facet_name, codes in (
+        ("categories", candidate.categories),
         ("topics", candidate.topics),
-        ("purposes", candidate.purposes),
-        ("audiences", candidate.audiences),
+        ("perks", candidate.perks),
     ):
         entries = (
             classification_references.get(facet_name, [])
@@ -103,12 +102,15 @@ def validate_candidate(
             for item in entries
             if isinstance(item, dict) and isinstance(item.get("code"), str)
         }
-        _validate_controlled_values(
-            facet_name,
-            selection,
-            supported_codes=supported_codes,
-            issues=issues,
-        )
+        if unknown_codes := sorted(set(codes) - supported_codes):
+            add_issue(
+                issues,
+                code="UNSUPPORTED_CLASSIFICATION_CODE",
+                path=facet_name,
+                message=f"Unsupported {facet_name} codes: {unknown_codes}.",
+                severity=IssueSeverity.WARNING,
+                blocks_canonicalization=False,
+            )
 
     for index, organizer in enumerate(candidate.organizers):
         if not organizer.name or not organizer.name.strip():
@@ -121,13 +123,6 @@ def validate_candidate(
                 blocks_canonicalization=False,
             )
 
-    validate_optional_url(
-        candidate.image_url,
-        path="image_url",
-        code="IMAGE_URL_INVALID",
-        issues=issues,
-        blocks_canonicalization=False,
-    )
     validate_optional_url(
         candidate.source_url,
         path="source_url",
@@ -151,49 +146,14 @@ def validate_candidate(
 
 
 def _has_information_beyond_title(candidate: EventCandidatePayload) -> bool:
-    controlled_values = (
-        candidate.formats,
-        candidate.topics,
-        candidate.purposes,
-        candidate.audiences,
-    )
-    return any(
+    # Categories do not count: nearly every candidate has one, whatever its source says.
+    texts = (candidate.description, candidate.notes, candidate.audience_notes, candidate.price)
+    return any(text and text.strip() for text in texts) or any(
         (
-            bool(candidate.description and candidate.description.strip()),
-            bool(candidate.notes and candidate.notes.strip()),
-            bool(candidate.occurrences),
-            bool(candidate.organizers),
-            bool(candidate.registrations),
-            any(item.supported_codes or item.other_values for item in controlled_values),
-            bool(candidate.image_url),
+            candidate.occurrences,
+            candidate.organizers,
+            candidate.registrations,
+            candidate.topics,
+            candidate.perks,
         )
     )
-
-
-def _validate_controlled_values(
-    facet_name: str,
-    selection: CandidateControlledValues,
-    *,
-    supported_codes: set[str],
-    issues: list[dict[str, object]],
-) -> None:
-    unknown_codes = sorted(set(selection.supported_codes) - supported_codes)
-    if unknown_codes:
-        add_issue(
-            issues,
-            code="UNSUPPORTED_CLASSIFICATION_CODE",
-            path=f"{facet_name}.supported_codes",
-            message=f"Unsupported {facet_name} codes: {unknown_codes}.",
-            severity=IssueSeverity.WARNING,
-            blocks_canonicalization=False,
-        )
-    outside_values = sorted({value.strip() for value in selection.other_values if value.strip()})
-    if outside_values:
-        add_issue(
-            issues,
-            code="UNMAPPED_CLASSIFICATION",
-            path=f"{facet_name}.other_values",
-            message=f"Unmapped {facet_name} values require review: {outside_values}.",
-            severity=IssueSeverity.WARNING,
-            blocks_canonicalization=False,
-        )

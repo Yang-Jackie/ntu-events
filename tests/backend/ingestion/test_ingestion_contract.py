@@ -100,6 +100,7 @@ def test_crossing_midnight_occurrence_is_one_valid_occurrence() -> None:
                 "closes_date": None,
                 "closes_time": "23:00:00-05:00",
                 "instructions": None,
+                "status": "UNKNOWN",
             },
         ),
     ],
@@ -155,6 +156,7 @@ def test_time_contracts_reject_non_singapore_offsets(model, values) -> None:
                 "closes_date": None,
                 "closes_time": "23:00:00+08:00",
                 "instructions": None,
+                "status": "UNKNOWN",
             },
             "closes_time",
         ),
@@ -280,19 +282,17 @@ def test_model_time_schema_change_preserves_stored_plan_version() -> None:
     )
 
     schema = type_to_text_format_param(CanonicalizationProposal)["schema"]
-    assert schema["properties"]["schema_version"]["const"] == "canonicalization-plan-v4"
-    assert CANONICALIZATION_SCHEMA_VERSION == "canonicalization-plan-v4"
+    assert schema["properties"]["schema_version"]["const"] == "canonicalization-plan-v5"
+    assert CANONICALIZATION_SCHEMA_VERSION == "canonicalization-plan-v5"
     assert CANONICALIZATION_OUTPUT_SCHEMA_VERSION != CANONICALIZATION_SCHEMA_VERSION
 
 
 def test_candidate_accepts_valid_http_urls() -> None:
     candidate = _candidate(
         source_url="https://t.me/test_channel/1",
-        image_url="https://example.com/poster.png",
     )
 
     assert candidate.source_url == "https://t.me/test_channel/1"
-    assert candidate.image_url == "https://example.com/poster.png"
 
 
 def test_candidate_registration_rejects_removed_series_scope() -> None:

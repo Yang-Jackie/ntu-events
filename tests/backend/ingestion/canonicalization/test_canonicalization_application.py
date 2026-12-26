@@ -4,7 +4,6 @@ import pytest
 from events.models import (
     Event,
     EventObservation,
-    EventPurpose,
     EventRevision,
     EventSourceLink,
 )
@@ -13,7 +12,6 @@ from ingestion.canonicalization.decisions.projection import automatic_add_propos
 from ingestion.canonicalization.workflow import canonicalize_candidate
 from ingestion.contracts import (
     AttendanceMode,
-    CandidateControlledValues,
     CandidateOccurrence,
     CandidateRegistration,
     CanonicalClassificationChange,
@@ -30,7 +28,9 @@ from ingestion.contracts import (
     FieldOperation,
     ObjectOperation,
     OccurrenceField,
+    RegistrationField,
     RegistrationScope,
+    RegistrationStatus,
     TimePrecision,
 )
 from ingestion.models import (
@@ -75,10 +75,8 @@ def test_update_plan_changes_one_match_and_links_the_new_observation() -> None:
 
 
 def test_classification_add_codes_preserves_existing_codes() -> None:
-    EventPurpose.objects.get(code="NETWORKING_COMMUNITY")
-    EventPurpose.objects.get(code="LEARNING_RESEARCH")
     original = complete_payload()
-    original.purposes = CandidateControlledValues(supported_codes=["NETWORKING_COMMUNITY"])
+    original.categories = ["COMMUNITY"]
     first = canonicalize_new_candidate(make_candidate(original, identity="message-1"))
     event = first.canonicalization_plan.target_event
     follow_up = complete_payload()
@@ -86,14 +84,14 @@ def test_classification_add_codes_preserves_existing_codes() -> None:
     proposal = CanonicalizationProposal(
         action=CanonicalizationAction.UPDATE,
         target_event_id=event.pk,
-        reasoning="Add a newly supported purpose without replacing the existing purpose.",
+        reasoning="Add a newly supported category without replacing the existing one.",
         add_event=None,
         event_changes=[],
         classification_changes=[
             CanonicalClassificationChange(
-                kind=ClassificationKind.PURPOSE,
+                kind=ClassificationKind.CATEGORY,
                 operation=ClassificationOperation.ADD_CODES,
-                codes=["LEARNING_RESEARCH"],
+                codes=["LEARN"],
             )
         ],
         organizer_changes=[],
@@ -109,10 +107,7 @@ def test_classification_add_codes_preserves_existing_codes() -> None:
 
     event.refresh_from_db()
     assert plan.status == CanonicalizationPlanStatus.APPLIED
-    assert set(event.purposes.values_list("code", flat=True)) == {
-        "NETWORKING_COMMUNITY",
-        "LEARNING_RESEARCH",
-    }
+    assert set(event.categories.values_list("code", flat=True)) == {"COMMUNITY", "LEARN"}
 
 
 def test_add_can_create_a_separate_event_even_when_matches_exist() -> None:
@@ -125,13 +120,12 @@ def test_add_can_create_a_separate_event_even_when_matches_exist() -> None:
         add_event=CanonicalEventCreate(
             title="Test event - separate edition",
             description="Initial event description.",
-            image_reference=None,
             notes=None,
             audience_notes=None,
-            formats=[],
+            price=None,
+            categories=[],
             topics=[],
-            purposes=[],
-            audiences=[],
+            perks=[],
             organizers=[],
             occurrences=[],
             registrations=[],
@@ -238,6 +232,7 @@ def session_registration(client_ref: str) -> CanonicalRegistrationValue:
         closes_date=None,
         closes_time=None,
         instructions=None,
+        status=RegistrationStatus.UNKNOWN,
     )
 
 
@@ -401,10 +396,8 @@ def test_nonexistent_proposed_venue_is_flagged_without_blocking_the_event() -> N
 
 def test_automatic_add_omits_unsupported_classification_codes_with_a_flag() -> None:
     payload = complete_payload()
-    # A purpose code placed under topics, as observed in extraction output.
-    payload.topics = CandidateControlledValues(
-        supported_codes=["COMPUTING_TECHNOLOGY", "CAREER_RECRUITMENT"]
-    )
+    # A category code placed under topics.
+    payload.topics = ["COMPUTING_TECHNOLOGY", "CAREER"]
 
     review = canonicalize_new_candidate(make_candidate(payload))
 
@@ -416,7 +409,7 @@ def test_automatic_add_omits_unsupported_classification_codes_with_a_flag() -> N
             "code": "UNSUPPORTED_CLASSIFICATION_OMITTED",
             "path": "add_event.topics",
             "message": "Unsupported topics codes were left out of the new Event.",
-            "codes": ["CAREER_RECRUITMENT"],
+            "codes": ["CAREER"],
         }
     ]
 
@@ -450,7 +443,7 @@ def test_new_event_leaves_out_values_it_cannot_store(model_written) -> None:
         )
     )
     payload.occurrences = [all_day, deadline]
-    payload.audiences = CandidateControlledValues(supported_codes=["Hall XI residents"])
+    payload.perks = ["Free bubble tea"]
     if model_written:
         canonicalize_new_candidate(make_candidate(complete_payload(), identity="first"))
     candidate = make_candidate(payload, identity="separate")
@@ -470,14 +463,14 @@ def test_new_event_leaves_out_values_it_cannot_store(model_written) -> None:
     assert not polling.meeting_url
     assert (nominations.start_date, nominations.end_date) == (date(2026, 8, 30), date(2026, 9, 2))
     assert nominations.end_time is None
-    assert not plan.target_event.audiences.exists()
+    assert not plan.target_event.perks.exists()
     assert [(flag["path"], flag["codes"]) for flag in plan.domain_flags] == [
-        ("add_event.audiences", ["Hall XI residents"])
+        ("add_event.perks", ["Free bubble tea"])
     ]
     # The model's original answer stays available for review.
     generated = plan.generated_proposal["add_event"]
     assert generated["occurrences"][0]["end_time"] == "23:59:00"
-    assert generated["audiences"] == ["Hall XI residents"]
+    assert generated["perks"] == ["Free bubble tea"]
 
 
 def all_day_event():
@@ -584,7 +577,7 @@ def test_unsupported_classification_in_an_update_rejects_the_plan() -> None:
     proposal = update_description_proposal(event.pk, "A new description.")
     proposal.classification_changes = [
         CanonicalClassificationChange(
-            kind=ClassificationKind.FORMAT,
+            kind=ClassificationKind.CATEGORY,
             operation=ClassificationOperation.ADD_CODES,
             codes=["NOT_SUPPORTED"],
         )
@@ -600,6 +593,104 @@ def test_unsupported_classification_in_an_update_rejects_the_plan() -> None:
     )
     event.refresh_from_db()
     assert event.description == "Initial event description."
+
+
+def recruitment_event():
+    payload = complete_payload()
+    payload.occurrences = []
+    payload.audience_notes = "Hall XI residents"
+    payload.price = "$5"
+    payload.categories = ["APPLY_JOIN", "COMMUNITY"]
+    payload.topics = ["COMPUTING_TECHNOLOGY"]
+    payload.perks = ["FREE_FOOD"]
+    payload.registrations = [
+        CandidateRegistration(
+            scope=RegistrationScope.EVENT,
+            name="Apply",
+            url="https://example.com/apply",
+            closes_date=date(2026, 9, 27),
+            closes_time=time(23, 59),
+        ),
+        CandidateRegistration(scope=RegistrationScope.EVENT, status=RegistrationStatus.FULL),
+    ]
+    review = canonicalize_new_candidate(make_candidate(payload, identity="recruitment"))
+    plan = review.canonicalization_plan
+    assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.validation_issues
+    return plan.target_event
+
+
+def test_new_event_keeps_opportunity_details_from_the_candidate() -> None:
+    event = recruitment_event()
+
+    assert (event.audience_notes, event.price) == ("Hall XI residents", "$5")
+    assert set(event.categories.values_list("code", flat=True)) == {"APPLY_JOIN", "COMMUNITY"}
+    assert list(event.topics.values_list("code", flat=True)) == ["COMPUTING_TECHNOLOGY"]
+    assert list(event.perks.values_list("code", flat=True)) == ["FREE_FOOD"]
+    # A sign-up known only by its status is kept.
+    assert set(event.registrations.values_list("name", "status")) == {
+        ("Apply", "UNKNOWN"),
+        ("Registration", "FULL"),
+    }
+    snapshot = event.revisions.get().after_snapshot
+    assert (snapshot["price"], snapshot["perks"]) == ("$5", ["FREE_FOOD"])
+
+
+def test_update_changes_price_audience_perks_and_registration_status() -> None:
+    event = recruitment_event()
+    registration = event.registrations.get(name="Apply")
+    candidate = make_candidate(complete_payload(), identity="follow-up")
+    proposal = update_description_proposal(event.pk, "unused")
+    proposal.event_changes = [
+        CanonicalEventFieldChange(
+            field=EventField.AUDIENCE_NOTES, operation=FieldOperation.CLEAR, value=None
+        ),
+        CanonicalEventFieldChange(
+            field=EventField.PRICE, operation=FieldOperation.SET, value="Free"
+        ),
+    ]
+    proposal.classification_changes = [
+        CanonicalClassificationChange(
+            kind=ClassificationKind.PERK,
+            operation=ClassificationOperation.REPLACE_CODES,
+            codes=["PRIZES"],
+        )
+    ]
+    # The deadline is withdrawn and sign-ups close early; everything else stays.
+    value = session_registration("unused").model_copy(
+        update={
+            "scope": RegistrationScope.EVENT,
+            "occurrence_client_ref": None,
+            "status": RegistrationStatus.CLOSED,
+        }
+    )
+    proposal.registration_changes = [
+        CanonicalRegistrationChange(
+            operation=ObjectOperation.UPDATE,
+            id=registration.pk,
+            changed_fields=[
+                RegistrationField.STATUS,
+                RegistrationField.CLOSES_DATE,
+                RegistrationField.CLOSES_TIME,
+            ],
+            value=value,
+        )
+    ]
+
+    plan = canonicalize_candidate(
+        candidate.pk, expected_version=candidate.edit_version, decision=proposal
+    )
+
+    assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.validation_issues
+    event.refresh_from_db()
+    registration.refresh_from_db()
+    assert (event.audience_notes, event.price) == ("", "Free")
+    assert list(event.perks.values_list("code", flat=True)) == ["PRIZES"]
+    assert (registration.status, registration.closes_date, registration.closes_time) == (
+        "CLOSED",
+        None,
+        None,
+    )
+    assert registration.url == "https://example.com/apply"
 
 
 def test_stale_update_does_not_overwrite_a_changed_event() -> None:

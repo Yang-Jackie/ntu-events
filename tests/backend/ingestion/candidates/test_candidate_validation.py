@@ -3,21 +3,20 @@ from datetime import date, time
 from ingestion.candidates.validation.payload import validate_candidate
 from ingestion.contracts import (
     AttendanceMode,
-    CandidateControlledValues,
     CandidateOccurrence,
     CandidateRegistration,
     EventCandidatePayload,
     RegistrationScope,
+    RegistrationStatus,
     TimePrecision,
 )
 from ingestion.models import ValidationStatus
 
 REFERENCE_DATA = {
     "classifications": {
-        "formats": [{"code": "TALK", "label": "Talk", "description": ""}],
+        "categories": [{"code": "LEARN", "label": "Learn", "description": ""}],
         "topics": [{"code": "TECH", "label": "Technology", "description": ""}],
-        "purposes": [],
-        "audiences": [],
+        "perks": [],
     },
     "venues": [{"id": 7, "name": "The Arc"}],
 }
@@ -76,19 +75,35 @@ def test_business_rule_contradictions_are_returned_as_blocking_issues() -> None:
     assert issues["REGISTRATION_CLOSE_BEFORE_OPEN"]["blocks_canonicalization"] is True
 
 
-def test_unknown_controlled_values_are_retained_for_review() -> None:
-    candidate = _candidate(
-        formats=CandidateControlledValues(
-            supported_codes=["NOT_SUPPORTED"],
-            other_values=["fireside conversation"],
-        )
-    )
+def test_unsupported_classification_codes_are_retained_for_review() -> None:
+    candidate = _candidate(categories=["LEARN", "NOT_SUPPORTED"])
 
     result = validate_candidate(candidate, REFERENCE_DATA)
-    codes = {issue["code"] for issue in result.issues}
+    issues = {issue["code"]: issue["path"] for issue in result.issues}
 
-    assert "UNSUPPORTED_CLASSIFICATION_CODE" in codes
-    assert "UNMAPPED_CLASSIFICATION" in codes
+    assert issues["UNSUPPORTED_CLASSIFICATION_CODE"] == "categories"
+
+
+def test_title_with_only_a_category_is_blocked() -> None:
+    bare = EventCandidatePayload(title="Coming soon", categories=["LEARN"])
+    priced = bare.model_copy(update={"price": "$18"})
+
+    def blocking_codes(candidate: EventCandidatePayload) -> set[str]:
+        issues = validate_candidate(candidate, REFERENCE_DATA).issues
+        return {issue["code"] for issue in issues if issue["blocks_canonicalization"]}
+
+    assert blocking_codes(bare) == {"TITLE_ONLY"}
+    assert blocking_codes(priced) == set()
+
+
+def test_registration_status_alone_is_useful_information() -> None:
+    def codes(status: RegistrationStatus) -> set[str]:
+        registration = CandidateRegistration(scope=RegistrationScope.EVENT, status=status)
+        issues = validate_candidate(_candidate(registrations=[registration]), REFERENCE_DATA).issues
+        return {issue["code"] for issue in issues}
+
+    assert "REGISTRATION_EMPTY" in codes(RegistrationStatus.UNKNOWN)
+    assert "REGISTRATION_EMPTY" not in codes(RegistrationStatus.CLOSED)
 
 
 def test_occurrence_scoped_registration_requires_a_known_stable_reference() -> None:

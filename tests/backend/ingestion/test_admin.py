@@ -100,17 +100,21 @@ def test_processed_candidate_admin_is_read_only_and_presents_payload_summary(cli
         status="SUCCEEDED",
     )
     payload = {
-        "schema_version": "event-candidate-v4",
+        "schema_version": "event-candidate-v5",
         "observation_type": "UNKNOWN",
         "title": "Online candidate",
         "description": "Details are available.",
         "notes": "Doors open at 18:30.",
+        "audience_notes": "Hall XI residents",
+        "price": "$18",
+        "categories": ["FUN", "COMMUNITY"],
+        "perks": ["LUCKY_DRAW"],
     }
     candidate = EventCandidate.objects.create(
         extraction_run=extraction,
         source_representation=representation,
         candidate_index=0,
-        schema_version="event-candidate-v4",
+        schema_version="event-candidate-v5",
         extracted_payload=payload,
         effective_payload=payload,
         title="Online candidate",
@@ -130,6 +134,10 @@ def test_processed_candidate_admin_is_read_only_and_presents_payload_summary(cli
     assert b"Candidate overview" in response.content
     assert b"Online candidate" in response.content
     assert b"Notes: Doors open at 18:30." in response.content
+    assert b"Who can go: Hall XI residents" in response.content
+    assert b"Price: $18" in response.content
+    assert b"Categories: FUN, COMMUNITY" in response.content
+    assert b"Perks: LUCKY_DRAW" in response.content
     assert b'name="_save"' not in response.content
 
 
@@ -161,7 +169,7 @@ def test_admin_repair_moves_blocked_candidate_to_ready_without_processing(client
         status="SUCCEEDED",
     )
     extracted_payload = {
-        "schema_version": "event-candidate-v4",
+        "schema_version": "event-candidate-v5",
         "observation_type": "UNKNOWN",
         "title": "Original title",
     }
@@ -169,7 +177,7 @@ def test_admin_repair_moves_blocked_candidate_to_ready_without_processing(client
         extraction_run=extraction,
         source_representation=representation,
         candidate_index=0,
-        schema_version="event-candidate-v4",
+        schema_version="event-candidate-v5",
         extracted_payload=extracted_payload,
         effective_payload=extracted_payload,
         title="Original title",
@@ -197,7 +205,7 @@ def test_admin_repair_moves_blocked_candidate_to_ready_without_processing(client
         {
             "effective_payload": json.dumps(
                 {
-                    "schema_version": "event-candidate-v4",
+                    "schema_version": "event-candidate-v5",
                     "observation_type": "UNKNOWN",
                     "title": "Corrected by reviewer",
                     "description": "Original description.",

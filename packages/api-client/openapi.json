@@ -27,16 +27,6 @@
                     },
                     {
                         "in": "query",
-                        "name": "audience",
-                        "schema": {
-                            "type": "string",
-                            "maxLength": 80,
-                            "minLength": 1
-                        },
-                        "description": "Return events with this audience code."
-                    },
-                    {
-                        "in": "query",
                         "name": "bbox",
                         "schema": {
                             "type": "string",
@@ -55,6 +45,16 @@
                     },
                     {
                         "in": "query",
+                        "name": "category",
+                        "schema": {
+                            "type": "string",
+                            "maxLength": 80,
+                            "minLength": 1
+                        },
+                        "description": "Return events with this category code."
+                    },
+                    {
+                        "in": "query",
                         "name": "date_from",
                         "schema": {
                             "type": "string",
@@ -70,16 +70,6 @@
                             "format": "date"
                         },
                         "description": "Return occurrences whose start date is on or before this date."
-                    },
-                    {
-                        "in": "query",
-                        "name": "format",
-                        "schema": {
-                            "type": "string",
-                            "maxLength": 80,
-                            "minLength": 1
-                        },
-                        "description": "Return events with this format code."
                     },
                     {
                         "in": "query",
@@ -106,13 +96,13 @@
                     },
                     {
                         "in": "query",
-                        "name": "purpose",
+                        "name": "perk",
                         "schema": {
                             "type": "string",
                             "maxLength": 80,
                             "minLength": 1
                         },
-                        "description": "Return events with this purpose code."
+                        "description": "Return events with this perk code."
                     },
                     {
                         "in": "query",
@@ -123,6 +113,15 @@
                             "minLength": 1
                         },
                         "description": "Case-insensitive search across event text and organizer names."
+                    },
+                    {
+                        "in": "query",
+                        "name": "registration_open",
+                        "schema": {
+                            "type": "boolean",
+                            "default": false
+                        },
+                        "description": "When true, return events with a sign-up that is not known to be closed. A sign-up without a closing date counts as open until its last session starts."
                     },
                     {
                         "in": "query",
@@ -248,17 +247,6 @@
                     "name"
                 ]
             },
-            "CapacityStatusEnum": {
-                "enum": [
-                    "UNKNOWN",
-                    "AVAILABLE",
-                    "LIMITED",
-                    "FULL",
-                    "WAITLIST"
-                ],
-                "type": "string",
-                "description": "* `UNKNOWN` - Unknown\n* `AVAILABLE` - Available\n* `LIMITED` - Limited\n* `FULL` - Full\n* `WAITLIST` - Waitlist"
-            },
             "Classification": {
                 "type": "object",
                 "properties": {
@@ -296,11 +284,10 @@
                     "notes": {
                         "type": "string"
                     },
-                    "image_reference": {
-                        "type": "string",
-                        "maxLength": 1000
-                    },
                     "audience_notes": {
+                        "type": "string"
+                    },
+                    "price": {
                         "type": "string"
                     },
                     "publication_status": {
@@ -324,7 +311,7 @@
                         "format": "date-time",
                         "readOnly": true
                     },
-                    "formats": {
+                    "categories": {
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/Classification"
@@ -336,13 +323,7 @@
                             "$ref": "#/components/schemas/Classification"
                         }
                     },
-                    "purposes": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/Classification"
-                        }
-                    },
-                    "audiences": {
+                    "perks": {
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/Classification"
@@ -374,13 +355,12 @@
                     }
                 },
                 "required": [
-                    "audiences",
+                    "categories",
                     "created_at",
-                    "formats",
                     "id",
                     "occurrences",
                     "organizers",
-                    "purposes",
+                    "perks",
                     "registrations",
                     "slug",
                     "sources",
@@ -405,9 +385,11 @@
                         "type": "string",
                         "maxLength": 500
                     },
-                    "image_reference": {
-                        "type": "string",
-                        "maxLength": 1000
+                    "audience_notes": {
+                        "type": "string"
+                    },
+                    "price": {
+                        "type": "string"
                     },
                     "verification_status": {
                         "$ref": "#/components/schemas/VerificationStatusEnum"
@@ -422,7 +404,7 @@
                         "format": "date-time",
                         "readOnly": true
                     },
-                    "formats": {
+                    "categories": {
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/Classification"
@@ -434,13 +416,7 @@
                             "$ref": "#/components/schemas/Classification"
                         }
                     },
-                    "purposes": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/Classification"
-                        }
-                    },
-                    "audiences": {
+                    "perks": {
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/Classification"
@@ -457,15 +433,21 @@
                         "items": {
                             "$ref": "#/components/schemas/EventOccurrenceList"
                         }
+                    },
+                    "registrations": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Registration"
+                        }
                     }
                 },
                 "required": [
-                    "audiences",
-                    "formats",
+                    "categories",
                     "id",
                     "occurrences",
                     "organizers",
-                    "purposes",
+                    "perks",
+                    "registrations",
                     "slug",
                     "title",
                     "topics",
@@ -522,13 +504,16 @@
                     "occurrence_status": {
                         "$ref": "#/components/schemas/OccurrenceStatusEnum"
                     },
-                    "capacity_status": {
-                        "$ref": "#/components/schemas/CapacityStatusEnum"
-                    },
                     "venues": {
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/OccurrenceVenue"
+                        }
+                    },
+                    "registrations": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Registration"
                         }
                     },
                     "meeting_url": {
@@ -543,12 +528,6 @@
                                 "maxLength": 0
                             }
                         ]
-                    },
-                    "registrations": {
-                        "type": "array",
-                        "items": {
-                            "$ref": "#/components/schemas/Registration"
-                        }
                     }
                 },
                 "required": [
@@ -610,18 +589,22 @@
                     "occurrence_status": {
                         "$ref": "#/components/schemas/OccurrenceStatusEnum"
                     },
-                    "capacity_status": {
-                        "$ref": "#/components/schemas/CapacityStatusEnum"
-                    },
                     "venues": {
                         "type": "array",
                         "items": {
                             "$ref": "#/components/schemas/OccurrenceVenue"
                         }
+                    },
+                    "registrations": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/Registration"
+                        }
                     }
                 },
                 "required": [
                     "id",
+                    "registrations",
                     "sequence",
                     "start_date",
                     "time_precision",
@@ -852,9 +835,6 @@
                         "type": "string",
                         "maxLength": 255
                     },
-                    "registration_type": {
-                        "$ref": "#/components/schemas/RegistrationTypeEnum"
-                    },
                     "url": {
                         "oneOf": [
                             {
@@ -888,9 +868,6 @@
                         "format": "time",
                         "nullable": true
                     },
-                    "time_precision": {
-                        "$ref": "#/components/schemas/TimePrecisionEnum"
-                    },
                     "instructions": {
                         "type": "string"
                     },
@@ -900,8 +877,7 @@
                 },
                 "required": [
                     "id",
-                    "name",
-                    "registration_type"
+                    "name"
                 ]
             },
             "RegistrationStatusEnum": {
@@ -915,17 +891,6 @@
                 ],
                 "type": "string",
                 "description": "* `UNKNOWN` - Unknown\n* `NOT_OPEN` - Not open\n* `OPEN` - Open\n* `CLOSED` - Closed\n* `FULL` - Full\n* `CANCELLED` - Cancelled"
-            },
-            "RegistrationTypeEnum": {
-                "enum": [
-                    "ATTENDEE",
-                    "VOLUNTEER",
-                    "COMPETITOR",
-                    "PRESENTER",
-                    "OTHER"
-                ],
-                "type": "string",
-                "description": "* `ATTENDEE` - Attendee\n* `VOLUNTEER` - Volunteer\n* `COMPETITOR` - Competitor\n* `PRESENTER` - Presenter\n* `OTHER` - Other"
             },
             "TimePrecisionEnum": {
                 "enum": [

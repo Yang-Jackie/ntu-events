@@ -9,7 +9,7 @@ the [implementation plan](IMPLEMENTATION_PLAN.md).
 ## 1. Product purpose
 
 NTU Events helps Nanyang Technological University students discover publicly
-advertised activities, with the map as its main hook. Events may be attended
+advertised events and opportunities, with the map as its main hook. They may be
 in person, online, or in a hybrid format.
 
 Event information is currently scattered across university sites, student
@@ -51,11 +51,14 @@ release.
 
 ## 3. What counts as an event
 
-The initial product covers a time-bounded activity that NTU students can
-attend in person, online, or in a hybrid format.
+An event is anything an NTU student can go to, join, apply or audition for, vote
+in, or collect. It can be in person, online, or hybrid, and it does not need a
+date or a place. When it is unclear whether something counts, include it.
 
 Examples include talks, workshops, competitions, fairs, club activities,
-exhibitions, volunteering activities, and sports or recreational sessions.
+volunteering, and sports sessions. They also include free food and giveaways,
+recruitment for committees, teams, and projects, internships and scholarships,
+elections, and item collection.
 
 A named lecture, conference, or workshop with multiple advertised sessions
 counts as one event. Its sessions are occurrences of that event, including
@@ -63,11 +66,14 @@ sessions with their own labels, dates, locations, or registration details.
 
 The following boundaries apply:
 
-- In-person, online-only, and hybrid activities may be included.
-- General opportunities, promotions, campaigns, and standalone deadlines are
-  excluded unless they clearly describe an event occurrence.
-- Long-running activities may be included when they have a meaningful
-  attendance period and location.
+- Leave out posts that offer nothing to act on: thank-yous, results, lost
+  property, maintenance notices, warnings, casual polls, recordings, and
+  discounts from outside shops.
+- A teaser counts once it gives a date or a way to sign up.
+- A short update, such as a last call or an extended deadline, changes the event
+  it refers to instead of becoming a new one.
+- Recruitment for a committee, team, or helper role is its own event, separate
+  from the event it is for.
 - Ambiguous items may be retained internally for review without becoming
   discoverable events.
 
@@ -112,6 +118,21 @@ starting soon, exploring a campus place, and planning or registering for a later
 event are useful scenarios to guide evaluation. They are not a prescribed
 interface structure.
 
+Students often open the map to see what is near them now, and free food matters
+most in that moment. Competitions, career events, workshops, and opportunities
+such as recruitment matter too, so they should not be buried.
+
+Label events by what a student wants from them, in words a student would use:
+
+- **Categories:** Learn, Compete, Career, Fun, Apply & Join, Community, and
+  Others. An event can have several, and overlap is fine.
+- **Perks:** Free food, Free gifts, Prizes, and Lucky draw. Free food means that
+  food is provided and taking part is not paid.
+
+Support two ways of looking: what is on, for events with a date, and what is open
+for sign-up, including opportunities that have no date. An event with neither a
+date nor a deadline leaves the results 30 days after its latest post.
+
 Keep the map a prominent part of discovery. Explore list, calendar, and other
 presentations where they help; placement, size, navigation, filters, and visual
 style can evolve through the
@@ -123,15 +144,15 @@ changes results is a design choice to test.
 Present each event as a concise brief with an easy path to the original
 announcement. Readers use the brief to find relevant events and consult the
 source for full details before acting. Prioritize the title, schedule, place or
-online access, and the next useful action. Include audience, classifications,
-and other context when it helps. Keep missing or uncertain information explicit
+online access, and the next useful action. Show who can go and the price when the
+source states them, and include perks, categories, and other context when it helps. Keep missing or uncertain information explicit
 and distinguish the event schedule from registration deadlines.
 
 Keep the description about what the event is and what attending offers, as its
 announcements establish. Show current time-bound notices that help someone
-attend separately as notes, such as entry logistics, registration, ticket, or
-capacity status, and time-limited offers. Notes reflect the latest relevant
-notices rather than a history. Updates that only report progress or a wrap-up,
+attend separately as notes, such as entry logistics, ticket availability, and
+time-limited offers. Notes reflect the latest relevant notices rather than a
+history. Show closed or full sign-ups as the status of the sign-up itself. Updates that only report progress or a wrap-up,
 such as an event starting, ending, or running out of items, change neither.
 
 Include useful, source-backed roles to explain who is involved. A host, partner,

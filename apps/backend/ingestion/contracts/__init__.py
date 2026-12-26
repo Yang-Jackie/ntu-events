@@ -1,6 +1,5 @@
 from .candidates import (
     CANDIDATE_SCHEMA_VERSION,
-    CandidateControlledValues,
     CandidateEvidence,
     CandidateOccurrence,
     CandidateOrganizer,
@@ -38,6 +37,7 @@ from .common import (
     ObservationType,
     OccurrenceStatus,
     RegistrationScope,
+    RegistrationStatus,
     StrictModel,
     TimePrecision,
 )
@@ -47,7 +47,6 @@ __all__ = (
     "CANDIDATE_SCHEMA_VERSION",
     "CANONICALIZATION_OUTPUT_SCHEMA_VERSION",
     "CANONICALIZATION_SCHEMA_VERSION",
-    "CandidateControlledValues",
     "CandidateEvidence",
     "CandidateOccurrence",
     "CandidateOrganizer",
@@ -78,6 +77,7 @@ __all__ = (
     "OrganizerField",
     "RegistrationField",
     "RegistrationScope",
+    "RegistrationStatus",
     "StrictModel",
     "TimePrecision",
 )

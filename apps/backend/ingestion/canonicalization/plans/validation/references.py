@@ -5,11 +5,10 @@ from typing import Any
 from django.db.models import Q
 from events.models import (
     Event,
-    EventAudience,
-    EventFormat,
+    EventCategory,
     EventOccurrence,
     EventOrganizer,
-    EventPurpose,
+    EventPerk,
     EventTopic,
     Registration,
 )
@@ -20,12 +19,11 @@ from ingestion.canonicalization.plans.validation.issues import hard_issue
 from ingestion.contracts import CanonicalizationProposal, ObjectOperation
 
 
-def validate_catalogs(formats, topics, purposes, audiences, issues) -> None:
+def validate_catalogs(categories, topics, perks, issues) -> None:
     for path, model, values in (
-        ("formats", EventFormat, formats),
+        ("categories", EventCategory, categories),
         ("topics", EventTopic, topics),
-        ("purposes", EventPurpose, purposes),
-        ("audiences", EventAudience, audiences),
+        ("perks", EventPerk, perks),
     ):
         supplied = set(values)
         supported = set(

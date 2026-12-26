@@ -55,11 +55,11 @@ class EventListQuerySerializer(serializers.Serializer):
         choices=AttendanceMode.choices,
         help_text="Return occurrences with this attendance mode.",
     )
-    format = serializers.CharField(
+    category = serializers.CharField(
         required=False,
         allow_blank=False,
         max_length=80,
-        help_text="Return events with this format code.",
+        help_text="Return events with this category code.",
     )
     topic = serializers.CharField(
         required=False,
@@ -67,17 +67,19 @@ class EventListQuerySerializer(serializers.Serializer):
         max_length=80,
         help_text="Return events with this topic code.",
     )
-    purpose = serializers.CharField(
+    perk = serializers.CharField(
         required=False,
         allow_blank=False,
         max_length=80,
-        help_text="Return events with this purpose code.",
+        help_text="Return events with this perk code.",
     )
-    audience = serializers.CharField(
+    registration_open = serializers.BooleanField(
         required=False,
-        allow_blank=False,
-        max_length=80,
-        help_text="Return events with this audience code.",
+        default=False,
+        help_text=(
+            "When true, return events with a sign-up that is not known to be closed. A sign-up "
+            "without a closing date counts as open until its last session starts."
+        ),
     )
     building = serializers.IntegerField(
         required=False,

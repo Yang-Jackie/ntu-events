@@ -73,6 +73,29 @@ export function attendanceLabel(value?: string): string {
   );
 }
 
+export function registrationClosedLabel(value?: string): string | null {
+  return (
+    {
+      CLOSED: "Sign-ups closed",
+      FULL: "Sign-ups full",
+      CANCELLED: "Sign-ups cancelled",
+    }[value ?? ""] ?? null
+  );
+}
+
+export function nextDeadline(event: EventListItem): string | null {
+  const today = singaporeToday();
+  const dates = [
+    ...event.registrations,
+    ...event.occurrences.flatMap((item) => item.registrations),
+  ]
+    .filter((item) => !registrationClosedLabel(item.status))
+    .flatMap((item) => (item.closes_date ? [item.closes_date] : []))
+    .filter((date) => date >= today)
+    .sort();
+  return dates[0] ?? null;
+}
+
 export function verificationLabel(value?: string): string {
   return (
     {

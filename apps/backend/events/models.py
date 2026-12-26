@@ -27,14 +27,6 @@ class OccurrenceStatus(models.TextChoices):
     COMPLETED = "COMPLETED", "Completed"
 
 
-class CapacityStatus(models.TextChoices):
-    UNKNOWN = "UNKNOWN", "Unknown"
-    AVAILABLE = "AVAILABLE", "Available"
-    LIMITED = "LIMITED", "Limited"
-    FULL = "FULL", "Full"
-    WAITLIST = "WAITLIST", "Waitlist"
-
-
 class TimePrecision(models.TextChoices):
     EXACT = "EXACT", "Exact"
     APPROXIMATE = "APPROXIMATE", "Approximate"
@@ -47,14 +39,6 @@ class AttendanceMode(models.TextChoices):
     ONLINE = "ONLINE", "Online"
     HYBRID = "HYBRID", "Hybrid"
     UNKNOWN = "UNKNOWN", "Unknown"
-
-
-class RegistrationType(models.TextChoices):
-    ATTENDEE = "ATTENDEE", "Attendee"
-    VOLUNTEER = "VOLUNTEER", "Volunteer"
-    COMPETITOR = "COMPETITOR", "Competitor"
-    PRESENTER = "PRESENTER", "Presenter"
-    OTHER = "OTHER", "Other"
 
 
 class RegistrationStatus(models.TextChoices):
@@ -81,7 +65,7 @@ class ClassificationValue(TimestampedModel):
         return self.label
 
 
-class EventFormat(ClassificationValue):
+class EventCategory(ClassificationValue):
     pass
 
 
@@ -89,11 +73,7 @@ class EventTopic(ClassificationValue):
     pass
 
 
-class EventPurpose(ClassificationValue):
-    pass
-
-
-class EventAudience(ClassificationValue):
+class EventPerk(ClassificationValue):
     pass
 
 
@@ -113,8 +93,8 @@ class Event(TimestampedModel):
         choices=VerificationStatus.choices,
         default=VerificationStatus.UNVERIFIED,
     )
-    image_reference = models.CharField(max_length=1000, blank=True)
     audience_notes = models.TextField(blank=True)
+    price = models.TextField(blank=True)
     last_verified_at = models.DateTimeField(null=True, blank=True)
     archived_at = models.DateTimeField(null=True, blank=True)
     organizers = models.ManyToManyField(
@@ -123,10 +103,9 @@ class Event(TimestampedModel):
         related_name="events",
         blank=True,
     )
-    formats = models.ManyToManyField(EventFormat, related_name="events", blank=True)
+    categories = models.ManyToManyField(EventCategory, related_name="events", blank=True)
     topics = models.ManyToManyField(EventTopic, related_name="events", blank=True)
-    purposes = models.ManyToManyField(EventPurpose, related_name="events", blank=True)
-    audiences = models.ManyToManyField(EventAudience, related_name="events", blank=True)
+    perks = models.ManyToManyField(EventPerk, related_name="events", blank=True)
 
     class Meta:
         ordering = ("title",)
@@ -192,11 +171,6 @@ class EventOccurrence(TimestampedModel):
         max_length=20,
         choices=OccurrenceStatus.choices,
         default=OccurrenceStatus.UNKNOWN,
-    )
-    capacity_status = models.CharField(
-        max_length=20,
-        choices=CapacityStatus.choices,
-        default=CapacityStatus.UNKNOWN,
     )
     venues = models.ManyToManyField(
         "venues.Venue",
@@ -289,17 +263,11 @@ class Registration(TimestampedModel):
         related_name="registrations",
     )
     name = models.CharField(max_length=255)
-    registration_type = models.CharField(max_length=20, choices=RegistrationType.choices)
     url = models.URLField(max_length=2000, blank=True)
     opens_date = models.DateField(null=True, blank=True)
     opens_time = models.TimeField(null=True, blank=True)
     closes_date = models.DateField(null=True, blank=True)
     closes_time = models.TimeField(null=True, blank=True)
-    time_precision = models.CharField(
-        max_length=20,
-        choices=TimePrecision.choices,
-        default=TimePrecision.UNKNOWN,
-    )
     instructions = models.TextField(blank=True)
     status = models.CharField(
         max_length=20,

@@ -9,10 +9,9 @@ from events.models import Event, Registration
 
 def event_snapshot(event: Event) -> dict[str, Any]:
     event = Event.objects.prefetch_related(
-        "formats",
+        "categories",
         "topics",
-        "purposes",
-        "audiences",
+        "perks",
         "eventorganizer_set",
         "occurrences__occurrencevenue_set",
         "registrations",
@@ -35,7 +34,6 @@ def event_snapshot(event: Event) -> dict[str, Any]:
                 "raw_location_text": occurrence.raw_location_text,
                 "meeting_url": occurrence.meeting_url,
                 "occurrence_status": occurrence.occurrence_status,
-                "capacity_status": occurrence.capacity_status,
                 "venue_ids": list(
                     occurrence.occurrencevenue_set.order_by("position", "pk").values_list(
                         "venue_id", flat=True
@@ -52,16 +50,15 @@ def event_snapshot(event: Event) -> dict[str, Any]:
         "title": event.title,
         "description": event.description,
         "notes": event.notes,
-        "image_reference": event.image_reference,
         "audience_notes": event.audience_notes,
+        "price": event.price,
         "publication_status": event.publication_status,
         "verification_status": event.verification_status,
         "last_verified_at": _iso(event.last_verified_at),
         "archived_at": _iso(event.archived_at),
-        "formats": list(event.formats.order_by("code").values_list("code", flat=True)),
+        "categories": list(event.categories.order_by("code").values_list("code", flat=True)),
         "topics": list(event.topics.order_by("code").values_list("code", flat=True)),
-        "purposes": list(event.purposes.order_by("code").values_list("code", flat=True)),
-        "audiences": list(event.audiences.order_by("code").values_list("code", flat=True)),
+        "perks": list(event.perks.order_by("code").values_list("code", flat=True)),
         "organizers": [
             {key: value for key, value in item.items() if key != "raw_name" or value}
             for item in event.eventorganizer_set.order_by("position", "pk").values(
@@ -75,14 +72,12 @@ def event_snapshot(event: Event) -> dict[str, Any]:
                 "scope": "EVENT" if item.event_id else "OCCURRENCE",
                 "occurrence_id": item.occurrence_id,
                 "name": item.name,
-                "registration_type": item.registration_type,
                 "url": item.url,
                 "opens_date": _iso(item.opens_date),
                 "opens_time": _iso(item.opens_time),
                 "closes_date": _iso(item.closes_date),
                 "closes_time": _iso(item.closes_time),
                 "instructions": item.instructions,
-                "time_precision": item.time_precision,
                 "status": item.status,
             }
             for item in registrations

@@ -24,11 +24,10 @@ def require_isolation(database: str):
 def _restore_event(snapshot):
     from events.models import (
         Event,
-        EventAudience,
-        EventFormat,
+        EventCategory,
         EventOccurrence,
         EventOrganizer,
-        EventPurpose,
+        EventPerk,
         EventTopic,
         OccurrenceVenue,
         Registration,
@@ -50,8 +49,8 @@ def _restore_event(snapshot):
             "title",
             "description",
             "notes",
-            "image_reference",
             "audience_notes",
+            "price",
             "publication_status",
             "verification_status",
             "last_verified_at",
@@ -61,10 +60,9 @@ def _restore_event(snapshot):
     fields["normalized_title"] = normalize_match_text(snapshot["title"])
     Event.objects.filter(pk=event_id).update(**fields)
     for name, model in [
-        ("formats", EventFormat),
+        ("categories", EventCategory),
         ("topics", EventTopic),
-        ("purposes", EventPurpose),
-        ("audiences", EventAudience),
+        ("perks", EventPerk),
     ]:
         getattr(event, name).set(model.objects.filter(code__in=snapshot[name]))
     for value in snapshot["organizers"]:

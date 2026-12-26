@@ -1,18 +1,25 @@
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 
 from django.contrib.gis.geos import Polygon
-from django.db.models import F, OuterRef, Prefetch, Q, QuerySet, Subquery
+from django.db.models import Exists, F, OuterRef, Prefetch, Q, QuerySet, Subquery
+from django.utils import timezone
 
 from events.models import (
     Event,
     EventOccurrence,
     EventOrganizer,
     EventSourceLink,
+    OccurrenceStatus,
     OccurrenceVenue,
     PublicationStatus,
+    Registration,
+    RegistrationStatus,
 )
+
+UNDATED_EVENT_LIFETIME = timedelta(days=30)
 
 
 def _occurrence_queryset(filters: dict[str, Any]) -> QuerySet[EventOccurrence]:
@@ -42,10 +49,9 @@ def _occurrence_prefetch(queryset: QuerySet[EventOccurrence], *, detailed: bool)
         Prefetch(
             "occurrencevenue_set",
             queryset=OccurrenceVenue.objects.select_related("venue__building"),
-        )
+        ),
+        "registrations",
     ).order_by("start_date", "start_time", "sequence", "pk")
-    if detailed:
-        queryset = queryset.prefetch_related("registrations")
     return Prefetch(
         "occurrences", queryset=queryset, to_attr=None if detailed else "api_occurrences"
     )
@@ -53,10 +59,10 @@ def _occurrence_prefetch(queryset: QuerySet[EventOccurrence], *, detailed: bool)
 
 def _event_relations(queryset: QuerySet[Event]) -> QuerySet[Event]:
     return queryset.prefetch_related(
-        "formats",
+        "categories",
         "topics",
-        "purposes",
-        "audiences",
+        "perks",
+        "registrations",
         Prefetch(
             "eventorganizer_set",
             queryset=EventOrganizer.objects.select_related("organizer"),
@@ -64,10 +70,54 @@ def _event_relations(queryset: QuerySet[Event]) -> QuerySet[Event]:
     )
 
 
+def _open_registrations() -> QuerySet[Registration]:
+    """Select sign-ups that nothing we know of has closed yet."""
+    now = timezone.localtime()
+    today, current_time = now.date(), now.time()
+    has_opened = (
+        Q(opens_date__isnull=True)
+        | Q(opens_date__lt=today)
+        | (Q(opens_date=today) & (Q(opens_time__isnull=True) | Q(opens_time__lte=current_time)))
+    )
+    before_deadline = Q(closes_date__gt=today) | (
+        Q(closes_date=today) & (Q(closes_time__isnull=True) | Q(closes_time__gte=current_time))
+    )
+    sessions = EventOccurrence.objects.filter(
+        Q(pk=OuterRef("occurrence_id")) | Q(event_id=OuterRef("event_id"))
+    )
+    has_upcoming_session = Exists(
+        sessions.exclude(occurrence_status=OccurrenceStatus.CANCELLED).filter(
+            Q(start_date__gt=today)
+            | (Q(start_date=today) & (Q(start_time__isnull=True) | Q(start_time__gt=current_time)))
+        )
+    )
+    without_deadline = Q(closes_date__isnull=True) & (has_upcoming_session | ~Exists(sessions))
+    return Registration.objects.filter(
+        has_opened & (before_deadline | without_deadline),
+        status__in=(RegistrationStatus.UNKNOWN, RegistrationStatus.OPEN),
+    )
+
+
+def _is_stale_without_dates() -> Q:
+    """Match an Event with no session or deadline whose latest post is too old to trust."""
+    posts = EventSourceLink.objects.filter(
+        event=OuterRef("pk"), source_representation__published_at__isnull=False
+    )
+    cutoff = timezone.now() - UNDATED_EVENT_LIFETIME
+    return (
+        ~Exists(EventOccurrence.objects.filter(event=OuterRef("pk")))
+        & ~Exists(Registration.objects.filter(event=OuterRef("pk"), closes_date__isnull=False))
+        & Exists(posts)
+        & ~Exists(posts.filter(source_representation__published_at__gte=cutoff))
+    )
+
+
 def event_list_queryset(filters: dict[str, Any]) -> QuerySet[Event]:
     matching_occurrences = _occurrence_queryset(filters)
 
-    queryset = Event.objects.filter(publication_status=PublicationStatus.PUBLISHED)
+    queryset = Event.objects.filter(publication_status=PublicationStatus.PUBLISHED).exclude(
+        _is_stale_without_dates()
+    )
     if search := filters.get("q"):
         queryset = queryset.filter(
             Q(title__icontains=search)
@@ -79,13 +129,19 @@ def event_list_queryset(filters: dict[str, Any]) -> QuerySet[Event]:
             | Q(eventorganizer__organizer__aliases__name__icontains=search)
         )
     for parameter, relation in (
-        ("format", "formats"),
+        ("category", "categories"),
         ("topic", "topics"),
-        ("purpose", "purposes"),
-        ("audience", "audiences"),
+        ("perk", "perks"),
     ):
         if code := filters.get(parameter):
             queryset = queryset.filter(**{f"{relation}__code": code})
+
+    if filters.get("registration_open"):
+        open_registrations = _open_registrations().values("pk")
+        queryset = queryset.filter(
+            Q(registrations__in=open_registrations)
+            | Q(occurrences__registrations__in=open_registrations)
+        )
 
     occurrence_filters = ("date_from", "date_to", "attendance_mode", "building", "bbox")
     if any(parameter in filters for parameter in occurrence_filters):
@@ -118,7 +174,6 @@ def event_detail_queryset() -> QuerySet[Event]:
     queryset = Event.objects.filter(publication_status=PublicationStatus.PUBLISHED)
     return _event_relations(queryset).prefetch_related(
         _occurrence_prefetch(occurrences, detailed=True),
-        "registrations",
         Prefetch(
             "source_links",
             queryset=EventSourceLink.objects.select_related("source_representation__source"),

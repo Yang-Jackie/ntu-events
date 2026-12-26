@@ -52,6 +52,9 @@ export function DiscoveryFilters({
       {first(params.view) === "map" ? (
         <input type="hidden" name="view" value="map" />
       ) : null}
+      {query.registration_open ? (
+        <input type="hidden" name="registration_open" value="1" />
+      ) : null}
       <div className="filter-bar">
         <label className="search-field">
           <span className="sr-only">Search events</span>
@@ -107,10 +110,10 @@ export function DiscoveryFilters({
             ]}
           />
           <FilterSelect
-            label="Format"
-            name="format"
-            value={query.format}
-            options={facets.formats}
+            label="Category"
+            name="category"
+            value={query.category}
+            options={facets.categories}
           />
           <FilterSelect
             label="Topic"
@@ -119,16 +122,10 @@ export function DiscoveryFilters({
             options={facets.topics}
           />
           <FilterSelect
-            label="Purpose"
-            name="purpose"
-            value={query.purpose}
-            options={facets.purposes}
-          />
-          <FilterSelect
-            label="Audience"
-            name="audience"
-            value={query.audience}
-            options={facets.audiences}
+            label="Perk"
+            name="perk"
+            value={query.perk}
+            options={facets.perks}
           />
           <FilterSelect
             label="Building"
@@ -158,6 +155,17 @@ export function DiscoveryFilters({
           <button className="button button--secondary" type="submit">
             Update results
           </button>
+          <Link
+            className="button button--quiet"
+            href={pathWith(params, {
+              registration_open: query.registration_open ? undefined : "1",
+              date_from: undefined,
+              date_to: undefined,
+              page: undefined,
+            })}
+          >
+            {query.registration_open ? "Show all events" : "Open sign-ups only"}
+          </Link>
           {hasMapArea ? (
             <Link
               className="button button--quiet"

@@ -58,6 +58,7 @@ def merged_registration_value(
         "closes_date": registration.closes_date,
         "closes_time": registration.closes_time,
         "instructions": registration.instructions,
+        "status": registration.status,
     }
     for field in change.changed_fields:
         if field == RegistrationField.OWNER:

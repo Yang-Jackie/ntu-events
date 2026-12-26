@@ -90,9 +90,7 @@ def validate_proposal(
 
 
 def _validate_add_event(value: CanonicalEventCreate, issues: list[dict[str, Any]]) -> None:
-    references.validate_catalogs(
-        value.formats, value.topics, value.purposes, value.audiences, issues
-    )
+    references.validate_catalogs(value.categories, value.topics, value.perks, issues)
     references.validate_organizer_ids([item.organizer_id for item in value.organizers], issues)
     references.validate_venue_ids(
         [venue_id for item in value.occurrences for venue_id in (item.venue_ids or [])],
@@ -196,10 +194,9 @@ def _validate_update(
             )
         classification_values[kind] = codes
     references.validate_catalogs(
-        classification_values.get(ClassificationKind.FORMAT, []),
-        classification_values.get(ClassificationKind.TOPIC, []),
-        classification_values.get(ClassificationKind.PURPOSE, []),
-        classification_values.get(ClassificationKind.AUDIENCE, []),
+        classification_values[ClassificationKind.CATEGORY],
+        classification_values[ClassificationKind.TOPIC],
+        classification_values[ClassificationKind.PERK],
         issues,
     )
 

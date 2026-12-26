@@ -14,6 +14,13 @@ def payload_summary(payload: object) -> str:
     notes = payload.get("notes")
     if notes:
         lines.append(f"Notes: {notes}")
+    for label, field in (("Who can go", "audience_notes"), ("Price", "price")):
+        if payload.get(field):
+            lines.append(f"{label}: {payload[field]}")
+    for label, field in (("Categories", "categories"), ("Topics", "topics"), ("Perks", "perks")):
+        codes = payload.get(field)
+        if isinstance(codes, list) and codes:
+            lines.append(f"{label}: {', '.join(map(str, codes))}")
     occurrences = payload.get("occurrences")
     if isinstance(occurrences, list):
         for index, occurrence in enumerate(occurrences, start=1):

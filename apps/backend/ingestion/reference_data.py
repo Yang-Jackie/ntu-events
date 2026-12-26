@@ -5,7 +5,7 @@ import json
 from typing import Any
 
 from django.db.models import Prefetch
-from events.models import EventAudience, EventFormat, EventPurpose, EventTopic
+from events.models import EventCategory, EventPerk, EventTopic
 from organizers.models import Organizer
 from venues.models import VenueAlias, reviewed_venues
 
@@ -13,10 +13,9 @@ from venues.models import VenueAlias, reviewed_venues
 def build_candidate_reference_data() -> dict[str, Any]:
     return {
         "classifications": {
-            "formats": _classification_values(EventFormat),
+            "categories": _classification_values(EventCategory),
             "topics": _classification_values(EventTopic),
-            "purposes": _classification_values(EventPurpose),
-            "audiences": _classification_values(EventAudience),
+            "perks": _classification_values(EventPerk),
         },
         "venues": _venue_values(),
         "organizers": [

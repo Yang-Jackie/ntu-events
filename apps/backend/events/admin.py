@@ -7,12 +7,11 @@ from django.utils.html import format_html
 
 from .models import (
     Event,
-    EventAudience,
-    EventFormat,
+    EventCategory,
     EventObservation,
     EventOccurrence,
     EventOrganizer,
-    EventPurpose,
+    EventPerk,
     EventRevision,
     EventSourceLink,
     EventTopic,
@@ -67,14 +66,13 @@ class EventAdmin(admin.ModelAdmin):
     list_filter = (
         "publication_status",
         "verification_status",
-        "formats",
+        "categories",
         "topics",
-        "purposes",
-        "audiences",
+        "perks",
     )
     search_fields = ("title", "normalized_title", "description", "notes", "audience_notes")
     prepopulated_fields = {"slug": ("title",)}
-    filter_horizontal = ("formats", "topics", "purposes", "audiences")
+    filter_horizontal = ("categories", "topics", "perks")
     inlines = (
         EventOrganizerInline,
         EventOccurrenceInline,
@@ -122,7 +120,6 @@ class EventOccurrenceAdmin(admin.ModelAdmin):
         "event",
         "attendance_mode",
         "occurrence_status",
-        "capacity_status",
         "time_precision",
         "is_all_day",
     )
@@ -132,8 +129,8 @@ class EventOccurrenceAdmin(admin.ModelAdmin):
 
 @admin.register(Registration)
 class RegistrationAdmin(admin.ModelAdmin):
-    list_display = ("name", "registration_type", "status", "event", "occurrence")
-    list_filter = ("registration_type", "status", "time_precision")
+    list_display = ("name", "status", "event", "occurrence")
+    list_filter = ("status",)
     search_fields = ("name", "url", "instructions", "event__title")
 
 
@@ -196,7 +193,6 @@ class ClassificationAdmin(admin.ModelAdmin):
     ordering = ("sort_order", "label")
 
 
-admin.site.register(EventFormat, ClassificationAdmin)
+admin.site.register(EventCategory, ClassificationAdmin)
 admin.site.register(EventTopic, ClassificationAdmin)
-admin.site.register(EventPurpose, ClassificationAdmin)
-admin.site.register(EventAudience, ClassificationAdmin)
+admin.site.register(EventPerk, ClassificationAdmin)

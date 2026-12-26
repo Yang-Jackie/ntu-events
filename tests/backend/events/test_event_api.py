@@ -1,4 +1,4 @@
-from datetime import date, time
+from datetime import date, time, timedelta
 
 import pytest
 from django.contrib.gis.geos import Point
@@ -6,8 +6,10 @@ from django.utils import timezone
 from events.models import (
     AttendanceMode,
     Event,
+    EventCategory,
     EventOccurrence,
     EventOrganizer,
+    EventPerk,
     EventSourceLink,
     EventTopic,
     OccurrenceStatus,
@@ -15,7 +17,6 @@ from events.models import (
     PublicationStatus,
     Registration,
     RegistrationStatus,
-    RegistrationType,
     TimePrecision,
     VerificationStatus,
 )
@@ -101,8 +102,11 @@ def test_event_detail_contains_discovery_data_and_public_source_links() -> None:
     event = make_event("complete-event", title="Complete event")
     event.description = "A complete event description."
     event.notes = "Enter through the back door."
-    event.audience_notes = "Open to NTU students."
+    event.audience_notes = "NTU students only"
+    event.price = "$5"
     event.save()
+    event.categories.set(EventCategory.objects.filter(code__in=("LEARN", "CAREER")))
+    event.perks.set(EventPerk.objects.filter(code="FREE_FOOD"))
     topic = EventTopic.objects.create(code="TECH", label="Technology")
     event.topics.add(topic)
     organizer = Organizer.objects.create(
@@ -152,16 +156,12 @@ def test_event_detail_contains_discovery_data_and_public_source_links() -> None:
     Registration.objects.create(
         event=event,
         name="Event registration",
-        registration_type=RegistrationType.ATTENDEE,
         url="https://example.com/register",
-        time_precision=TimePrecision.DATE_ONLY,
         status=RegistrationStatus.OPEN,
     )
     Registration.objects.create(
         occurrence=occurrence,
         name="Session registration",
-        registration_type=RegistrationType.ATTENDEE,
-        time_precision=TimePrecision.UNKNOWN,
     )
     source = Source.objects.create(
         name="Public channel",
@@ -188,7 +188,14 @@ def test_event_detail_contains_discovery_data_and_public_source_links() -> None:
     payload = response.json()
     assert payload["description"] == "A complete event description."
     assert payload["notes"] == "Enter through the back door."
+    assert payload["audience_notes"] == "NTU students only"
+    assert payload["price"] == "$5"
+    assert payload["categories"] == [
+        {"code": "LEARN", "label": "Learn"},
+        {"code": "CAREER", "label": "Career"},
+    ]
     assert payload["topics"] == [{"code": "TECH", "label": "Technology"}]
+    assert payload["perks"] == [{"code": "FREE_FOOD", "label": "Free food"}]
     assert payload["organizers"][0]["name"] == "NTU Computing Club"
     assert payload["registrations"][0]["url"] == "https://example.com/register"
     assert payload["sources"] == [
@@ -307,3 +314,92 @@ def test_event_list_validates_filters_orders_results_and_paginates() -> None:
     assert invalid_dates.status_code == 400
     assert invalid_bbox.status_code == 400
     assert non_finite_bbox.status_code == 400
+
+
+def listed(**filters) -> set[str]:
+    response = APIClient().get("/api/v1/events/", filters)
+    assert response.status_code == 200
+    return {item["slug"] for item in response.json()["results"]}
+
+
+def test_event_list_filters_by_category_and_perk() -> None:
+    fair = make_event("career-fair")
+    fair.categories.set(EventCategory.objects.filter(code__in=("CAREER", "LEARN")))
+    fair.perks.set(EventPerk.objects.filter(code="FREE_FOOD"))
+    party = make_event("party")
+    party.categories.set(EventCategory.objects.filter(code="FUN"))
+
+    assert listed(category="LEARN") == {"career-fair"}
+    assert listed(category="FUN") == {"party"}
+    assert listed(perk="FREE_FOOD") == {"career-fair"}
+    assert listed(perk="PRIZES") == set()
+
+
+def test_registration_open_returns_only_sign_ups_not_known_to_be_closed() -> None:
+    today = timezone.localdate()
+    tomorrow, yesterday = today + timedelta(days=1), today - timedelta(days=1)
+    make_event("no-sign-up")
+    cases = {
+        "undated": ({}, None),
+        "deadline-today": ({"closes_date": today}, None),
+        "deadline-passed": ({"closes_date": yesterday}, tomorrow),
+        "opens-later": ({"opens_date": tomorrow}, None),
+        "upcoming": ({}, tomorrow),
+        "already-held": ({}, yesterday),
+        "closed": ({"status": RegistrationStatus.CLOSED, "closes_date": tomorrow}, tomorrow),
+        "full": ({"status": RegistrationStatus.FULL}, tomorrow),
+    }
+    for slug, (values, start_date) in cases.items():
+        event = make_event(slug)
+        if start_date:
+            add_occurrence(event, sequence=1, start_date=start_date)
+        Registration.objects.create(event=event, name="Sign up", **values)
+    # A series stays open until its last session, and a session's own sign-up until that session.
+    series = make_event("series")
+    past_session = add_occurrence(series, sequence=1, start_date=yesterday)
+    next_session = add_occurrence(series, sequence=2, start_date=tomorrow)
+    Registration.objects.create(event=series, name="Whole series")
+    past_only = make_event("past-session-only")
+    Registration.objects.create(
+        occurrence=add_occurrence(past_only, sequence=1, start_date=yesterday), name="Session"
+    )
+    add_occurrence(past_only, sequence=2, start_date=tomorrow)
+    Registration.objects.create(occurrence=past_session, name="First session")
+    Registration.objects.create(occurrence=next_session, name="Second session")
+    cancelled = add_occurrence(make_event("cancelled"), sequence=1, start_date=tomorrow)
+    cancelled.occurrence_status = OccurrenceStatus.CANCELLED
+    cancelled.save()
+    Registration.objects.create(event=cancelled.event, name="Sign up")
+
+    assert listed(registration_open="true") == {"undated", "deadline-today", "upcoming", "series"}
+    assert len(listed()) == len(cases) + 4
+
+
+def test_event_list_hides_undated_events_thirty_days_after_their_latest_post() -> None:
+    now = timezone.now()
+    source = Source.objects.create(name="Channel", source_type=SourceType.PUBLIC_CHANNEL)
+
+    def add_posts(event: Event, *ages_in_days: int) -> Event:
+        for age in ages_in_days:
+            representation = SourceRepresentation.objects.create(
+                source=source,
+                external_identifier=f"{event.slug}-{age}",
+                published_at=now - timedelta(days=age),
+                first_seen_at=now,
+                last_seen_at=now,
+            )
+            EventSourceLink.objects.create(event=event, source_representation=representation)
+        return event
+
+    stale = add_posts(make_event("stale"), 45, 31)
+    add_posts(make_event("recently-updated"), 45, 29)
+    make_event("added-by-owner")
+    dated = add_posts(make_event("dated"), 45)
+    add_occurrence(dated, sequence=1, start_date=date(2026, 9, 10))
+    with_deadline = add_posts(make_event("with-deadline"), 45)
+    Registration.objects.create(
+        event=with_deadline, name="Apply", closes_date=timezone.localdate() + timedelta(days=60)
+    )
+
+    assert listed() == {"recently-updated", "added-by-owner", "dated", "with-deadline"}
+    assert APIClient().get(f"/api/v1/events/{stale.pk}/").status_code == 200

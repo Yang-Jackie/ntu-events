@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { EventListItem } from "./api";
-import { occurrenceLocation } from "./event-formatting";
+import { nextDeadline, occurrenceLocation } from "./event-formatting";
 import {
   buildFacets,
   buildMapMarkers,
@@ -20,11 +20,11 @@ function event(
     slug: `event-${id}`,
     title,
     updated_at: "2026-09-06T00:00:00+08:00",
-    formats: [{ code: "WORKSHOP", label: "Workshop" }],
+    categories: [{ code: "LEARN", label: "Learn" }],
     topics: [{ code: "TECHNOLOGY", label: "Technology" }],
-    purposes: [],
-    audiences: [],
+    perks: [],
     organizers: [],
+    registrations: [],
     occurrences: [
       {
         id,
@@ -32,6 +32,7 @@ function event(
         start_date: "2026-09-10",
         time_precision: "EXACT",
         attendance_mode: "IN_PERSON",
+        registrations: [],
         venues: [
           {
             id,
@@ -76,6 +77,16 @@ describe("eventQuery", () => {
     expect(eventQuery({ include_past: "1" }).date_from).toBeUndefined();
   });
 
+  it("does not hide undated sign-ups behind the default date floor", () => {
+    const query = eventQuery({ registration_open: "1", perk: "FREE_FOOD" });
+
+    expect(query).toMatchObject({ registration_open: true, perk: "FREE_FOOD" });
+    expect(query.date_from).toBeUndefined();
+    expect(
+      eventQuery({ registration_open: "1", date_from: "2026-10-01" }).date_from,
+    ).toBe("2026-10-01");
+  });
+
   it("drops malformed map bounds before calling the API", () => {
     expect(eventQuery({ bbox: "not,a,bounding,box" }).bbox).toBeUndefined();
   });
@@ -95,8 +106,8 @@ describe("discovery projections", () => {
   it("deduplicates filter options and groups events at one building marker", () => {
     const events = [event(1, "First event", 7), event(2, "Second event", 7)];
 
-    expect(buildFacets(events).formats).toEqual([
-      { value: "WORKSHOP", label: "Workshop" },
+    expect(buildFacets(events).categories).toEqual([
+      { value: "LEARN", label: "Learn" },
     ]);
     expect(buildMapMarkers(events)).toEqual([
       expect.objectContaining({
@@ -138,6 +149,30 @@ describe("discovery projections", () => {
     occurrence.venues[0]!.building!.name = "Hall 11";
     occurrence.raw_location_text = "Hall 11 Reading Room";
     expect(occurrenceLocation(occurrence)).toBe("Hall 11 Reading Room");
+  });
+
+  it("shows the next deadline of a sign-up that is still open", () => {
+    const registration = (
+      id: number,
+      closes_date: string,
+      status?: "CLOSED",
+    ) => ({
+      id,
+      name: "Sign up",
+      closes_date,
+      status,
+    });
+    const item = event(1, "Recruitment", 7, {
+      occurrences: [],
+      registrations: [
+        registration(1, "2000-01-01"),
+        registration(2, "2999-01-01", "CLOSED"),
+        registration(3, "2999-03-01"),
+        registration(4, "2999-02-01"),
+      ],
+    });
+
+    expect(nextDeadline(item)).toBe("2999-02-01");
   });
 
   it("updates and removes URL-backed discovery state", () => {

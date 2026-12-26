@@ -8,16 +8,14 @@ from django.utils import timezone
 from events.models import (
     AttendanceMode,
     Event,
-    EventAudience,
-    EventFormat,
+    EventCategory,
     EventObservation,
     EventOccurrence,
-    EventPurpose,
+    EventPerk,
     EventSourceLink,
     EventTopic,
     OccurrenceVenue,
     Registration,
-    RegistrationType,
     TimePrecision,
 )
 from ingestion.models import EventCandidate, ExtractionRun, ExtractionStatus
@@ -114,7 +112,6 @@ def test_registration_requires_exactly_one_owner(owner_count: int) -> None:
 
     values = {
         "name": "Attendee registration",
-        "registration_type": RegistrationType.ATTENDEE,
     }
     if owner_count == 2:
         values.update({"event": event, "occurrence": occurrence})
@@ -131,12 +128,10 @@ def test_registration_accepts_each_owner_scope() -> None:
         Registration.objects.create(
             event=event,
             name="Event registration",
-            registration_type=RegistrationType.ATTENDEE,
         ),
         Registration.objects.create(
             occurrence=occurrence,
             name="Occurrence registration",
-            registration_type=RegistrationType.ATTENDEE,
         ),
     ]
 
@@ -289,7 +284,6 @@ def test_registration_close_time_cannot_precede_open_time_on_same_day() -> None:
         Registration.objects.create(
             event=event,
             name="Invalid registration window",
-            registration_type=RegistrationType.ATTENDEE,
             opens_date=date(2026, 7, 1),
             opens_time=time(12),
             closes_date=date(2026, 7, 1),
@@ -298,10 +292,32 @@ def test_registration_close_time_cannot_precede_open_time_on_same_day() -> None:
 
 
 def test_initial_classification_vocabularies_are_seeded() -> None:
-    assert EventFormat.objects.filter(code="WORKSHOP_CLASS").exists()
-    assert EventTopic.objects.filter(code="COMPUTING_TECHNOLOGY").exists()
-    assert EventPurpose.objects.filter(code="CAREER_RECRUITMENT").exists()
-    assert EventAudience.objects.filter(code="ALL_CURRENT_STUDENTS").exists()
+    assert list(EventCategory.objects.values_list("label", flat=True)) == [
+        "Learn",
+        "Compete",
+        "Career",
+        "Fun",
+        "Apply & Join",
+        "Community",
+        "Others",
+    ]
+    assert list(EventPerk.objects.values_list("label", flat=True)) == [
+        "Free food",
+        "Free gifts",
+        "Prizes",
+        "Lucky draw",
+    ]
+    assert list(EventTopic.objects.values_list("label", flat=True)) == [
+        "Computing",
+        "Science and engineering",
+        "Business and finance",
+        "Social sciences and humanities",
+        "Health and wellbeing",
+        "Sustainability",
+    ]
+    # Both models choose categories and perks by these descriptions.
+    assert not EventCategory.objects.filter(description="").exists()
+    assert not EventPerk.objects.filter(description="").exists()
 
 
 def test_core_locations_and_verified_aliases_are_seeded() -> None:

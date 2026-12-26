@@ -1,6 +1,6 @@
 from typing import Any
 
-from events.models import EventAudience, EventFormat, EventPurpose, EventTopic
+from events.models import EventCategory, EventPerk, EventTopic
 
 from ingestion.contracts import (
     CanonicalEventCreate,
@@ -14,15 +14,15 @@ from ingestion.contracts import (
     ObjectOperation,
     OccurrenceField,
     RegistrationScope,
+    RegistrationStatus,
     TimePrecision,
 )
 from ingestion.http_urls import is_valid_http_url
 
 CLASSIFICATION_FACETS = {
-    "formats": EventFormat,
+    "categories": EventCategory,
     "topics": EventTopic,
-    "purposes": EventPurpose,
-    "audiences": EventAudience,
+    "perks": EventPerk,
 }
 
 
@@ -94,6 +94,7 @@ def automatic_add_proposal(
             closes_date=item.closes_date,
             closes_time=item.closes_time,
             instructions=item.instructions,
+            status=item.status,
         )
         for item in payload.registrations
     ]
@@ -105,12 +106,9 @@ def automatic_add_proposal(
             title=(payload.title or "").strip(),
             description=payload.description,
             notes=payload.notes,
-            image_reference=payload.image_url,
-            audience_notes=None,
-            **{
-                facet: list(getattr(payload, facet).supported_codes)
-                for facet in CLASSIFICATION_FACETS
-            },
+            audience_notes=payload.audience_notes,
+            price=payload.price,
+            **{facet: list(getattr(payload, facet)) for facet in CLASSIFICATION_FACETS},
             organizers=organizers,
             occurrences=occurrences,
             registrations=registrations,
@@ -160,8 +158,6 @@ def tidy_new_event(event: CanonicalEventCreate) -> list[dict[str, Any]]:
 
     Omitted classification codes are flagged because they may need a catalog change.
     """
-    if not is_valid_http_url(event.image_reference):
-        event.image_reference = None
     for item in event.occurrences:
         _tidy_new_occurrence(item)
     for item in event.registrations:
@@ -179,6 +175,7 @@ def tidy_new_event(event: CanonicalEventCreate) -> list[dict[str, Any]]:
         or (item.instructions or "").strip()
         or item.opens_date
         or item.closes_date
+        or item.status != RegistrationStatus.UNKNOWN
     ]
 
     flags = []

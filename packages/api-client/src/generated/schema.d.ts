@@ -70,15 +70,6 @@ export interface components {
             name: string;
             campus_area: string;
         };
-        /**
-         * @description * `UNKNOWN` - Unknown
-         *     * `AVAILABLE` - Available
-         *     * `LIMITED` - Limited
-         *     * `FULL` - Full
-         *     * `WAITLIST` - Waitlist
-         * @enum {string}
-         */
-        CapacityStatusEnum: "UNKNOWN" | "AVAILABLE" | "LIMITED" | "FULL" | "WAITLIST";
         Classification: {
             code: string;
             label: string;
@@ -89,8 +80,8 @@ export interface components {
             title: string;
             description?: string;
             notes?: string;
-            image_reference?: string;
             audience_notes?: string;
+            price?: string;
             publication_status?: components["schemas"]["PublicationStatusEnum"];
             verification_status?: components["schemas"]["VerificationStatusEnum"];
             /** Format: date-time */
@@ -99,10 +90,9 @@ export interface components {
             readonly created_at: string;
             /** Format: date-time */
             readonly updated_at: string;
-            formats: components["schemas"]["Classification"][];
+            categories: components["schemas"]["Classification"][];
             topics: components["schemas"]["Classification"][];
-            purposes: components["schemas"]["Classification"][];
-            audiences: components["schemas"]["Classification"][];
+            perks: components["schemas"]["Classification"][];
             organizers: components["schemas"]["Organizer"][];
             occurrences: components["schemas"]["EventOccurrenceDetail"][];
             registrations: components["schemas"]["Registration"][];
@@ -112,18 +102,19 @@ export interface components {
             readonly id: number;
             slug: string;
             title: string;
-            image_reference?: string;
+            audience_notes?: string;
+            price?: string;
             verification_status?: components["schemas"]["VerificationStatusEnum"];
             /** Format: date-time */
             last_verified_at?: string | null;
             /** Format: date-time */
             readonly updated_at: string;
-            formats: components["schemas"]["Classification"][];
+            categories: components["schemas"]["Classification"][];
             topics: components["schemas"]["Classification"][];
-            purposes: components["schemas"]["Classification"][];
-            audiences: components["schemas"]["Classification"][];
+            perks: components["schemas"]["Classification"][];
             organizers: components["schemas"]["Organizer"][];
             occurrences: components["schemas"]["EventOccurrenceList"][];
+            registrations: components["schemas"]["Registration"][];
         };
         EventOccurrenceDetail: {
             readonly id: number;
@@ -142,10 +133,9 @@ export interface components {
             attendance_mode?: components["schemas"]["AttendanceModeEnum"];
             raw_location_text?: string;
             occurrence_status?: components["schemas"]["OccurrenceStatusEnum"];
-            capacity_status?: components["schemas"]["CapacityStatusEnum"];
             venues: components["schemas"]["OccurrenceVenue"][];
-            meeting_url?: string;
             registrations: components["schemas"]["Registration"][];
+            meeting_url?: string;
         };
         EventOccurrenceList: {
             readonly id: number;
@@ -164,8 +154,8 @@ export interface components {
             attendance_mode?: components["schemas"]["AttendanceModeEnum"];
             raw_location_text?: string;
             occurrence_status?: components["schemas"]["OccurrenceStatusEnum"];
-            capacity_status?: components["schemas"]["CapacityStatusEnum"];
             venues: components["schemas"]["OccurrenceVenue"][];
+            registrations: components["schemas"]["Registration"][];
         };
         EventSource: {
             source_name: string;
@@ -252,7 +242,6 @@ export interface components {
         Registration: {
             readonly id: number;
             name: string;
-            registration_type: components["schemas"]["RegistrationTypeEnum"];
             url?: string;
             /** Format: date */
             opens_date?: string | null;
@@ -262,7 +251,6 @@ export interface components {
             closes_date?: string | null;
             /** Format: time */
             closes_time?: string | null;
-            time_precision?: components["schemas"]["TimePrecisionEnum"];
             instructions?: string;
             status?: components["schemas"]["RegistrationStatusEnum"];
         };
@@ -276,15 +264,6 @@ export interface components {
          * @enum {string}
          */
         RegistrationStatusEnum: "UNKNOWN" | "NOT_OPEN" | "OPEN" | "CLOSED" | "FULL" | "CANCELLED";
-        /**
-         * @description * `ATTENDEE` - Attendee
-         *     * `VOLUNTEER` - Volunteer
-         *     * `COMPETITOR` - Competitor
-         *     * `PRESENTER` - Presenter
-         *     * `OTHER` - Other
-         * @enum {string}
-         */
-        RegistrationTypeEnum: "ATTENDEE" | "VOLUNTEER" | "COMPETITOR" | "PRESENTER" | "OTHER";
         /**
          * @description * `EXACT` - Exact
          *     * `APPROXIMATE` - Approximate
@@ -322,18 +301,16 @@ export interface operations {
                  *     * `UNKNOWN` - Unknown
                  */
                 attendance_mode?: "IN_PERSON" | "ONLINE" | "HYBRID" | "UNKNOWN";
-                /** @description Return events with this audience code. */
-                audience?: string;
                 /** @description WGS84 bounds formatted as west,south,east,north. */
                 bbox?: string;
                 /** @description Return occurrences linked to a venue in this building ID. */
                 building?: number;
+                /** @description Return events with this category code. */
+                category?: string;
                 /** @description Return occurrences whose effective end date is on or after this date. */
                 date_from?: string;
                 /** @description Return occurrences whose start date is on or before this date. */
                 date_to?: string;
-                /** @description Return events with this format code. */
-                format?: string;
                 /**
                  * @description Order by the earliest or latest matching occurrence date.
                  *
@@ -343,10 +320,12 @@ export interface operations {
                 ordering?: "start_date" | "-start_date";
                 /** @description A page number within the paginated result set. */
                 page?: number;
-                /** @description Return events with this purpose code. */
-                purpose?: string;
+                /** @description Return events with this perk code. */
+                perk?: string;
                 /** @description Case-insensitive search across event text and organizer names. */
                 q?: string;
+                /** @description When true, return events with a sign-up that is not known to be closed. A sign-up without a closing date counts as open until its last session starts. */
+                registration_open?: boolean;
                 /** @description Return events with this topic code. */
                 topic?: string;
             };

@@ -6,8 +6,6 @@ from events.models import (
     EventOccurrence,
     OccurrenceVenue,
     Registration,
-    RegistrationStatus,
-    RegistrationType,
 )
 
 from ingestion.contracts import (
@@ -19,6 +17,12 @@ from ingestion.contracts import (
     RegistrationField,
     RegistrationScope,
 )
+
+REGISTRATION_TEXT_FIELDS = {
+    RegistrationField.NAME,
+    RegistrationField.URL,
+    RegistrationField.INSTRUCTIONS,
+}
 
 
 def apply_occurrence_changes(
@@ -91,7 +95,10 @@ def apply_registration_changes(event, changes, added_occurrences) -> None:
                     _set_registration_owner(registration, event, value, added_occurrences)
                     continue
                 attr = field.value.lower()
-                setattr(registration, attr, getattr(value, attr) or "")
+                new_value = getattr(value, attr)
+                if new_value is None and field in REGISTRATION_TEXT_FIELDS:
+                    new_value = ""
+                setattr(registration, attr, new_value)
             registration.save()
 
 
@@ -140,14 +147,13 @@ def _set_occurrence_venues(occurrence, venue_ids: list[int]) -> None:
 def create_registration(event, value, added_occurrences) -> Registration:
     registration = Registration(
         name=(value.name or "").strip() or "Registration",
-        registration_type=RegistrationType.ATTENDEE,
         url=value.url or "",
         opens_date=value.opens_date,
         opens_time=value.opens_time,
         closes_date=value.closes_date,
         closes_time=value.closes_time,
         instructions=value.instructions or "",
-        status=RegistrationStatus.UNKNOWN,
+        status=value.status.value,
     )
     _set_registration_owner(registration, event, value, added_occurrences)
     registration.save()

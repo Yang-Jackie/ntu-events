@@ -9,6 +9,7 @@ import {
   formatDate,
   formatTime,
   occurrenceLocation,
+  registrationClosedLabel,
   verificationLabel,
 } from "@/lib/event-formatting";
 
@@ -53,7 +54,7 @@ export default async function EventPage({ params, searchParams }: PageProps) {
   const registrations = [
     ...event.registrations,
     ...event.occurrences.flatMap((item) => item.registrations),
-  ].filter((item) => item.url);
+  ].filter((item) => item.url || registrationClosedLabel(item.status));
 
   return (
     <main className="detail-shell">
@@ -64,7 +65,10 @@ export default async function EventPage({ params, searchParams }: PageProps) {
 
       <article className="detail-layout">
         <header className="detail-hero">
-          <p className="eyebrow">{event.formats[0]?.label || "NTU event"}</p>
+          <p className="eyebrow">
+            {event.categories.map((item) => item.label).join(" · ") ||
+              "NTU event"}
+          </p>
           <h1>{event.title}</h1>
           <div className="detail-byline">
             {organizer ? <span>By {organizer.name}</span> : null}
@@ -138,16 +142,32 @@ export default async function EventPage({ params, searchParams }: PageProps) {
             {registrations.length ? (
               <section className="action-card">
                 <p className="eyebrow">Registration</p>
-                {registrations.map((registration) => (
-                  <a
-                    className="button button--primary button--wide"
-                    href={registration.url}
-                    rel="noreferrer"
-                    key={registration.id}
-                  >
-                    {registration.name || "Register"} ↗
-                  </a>
-                ))}
+                {registrations.map((registration) => {
+                  const closed = registrationClosedLabel(registration.status);
+                  return closed ? (
+                    <p key={registration.id}>
+                      {registration.name}: {closed}
+                    </p>
+                  ) : (
+                    <div key={registration.id}>
+                      <a
+                        className="button button--primary button--wide"
+                        href={registration.url}
+                        rel="noreferrer"
+                      >
+                        {registration.name || "Register"} ↗
+                      </a>
+                      {registration.closes_date ? (
+                        <small>
+                          Closes {formatDate(registration.closes_date)}
+                          {registration.closes_time
+                            ? `, ${formatTime(registration.closes_time)}`
+                            : ""}
+                        </small>
+                      ) : null}
+                    </div>
+                  );
+                })}
                 <small>Registration happens on the organizer’s website.</small>
               </section>
             ) : null}
@@ -160,9 +180,21 @@ export default async function EventPage({ params, searchParams }: PageProps) {
                   <p>{event.notes}</p>
                 </div>
               ) : null}
+              {event.perks.length ? (
+                <div>
+                  <span>Perks</span>
+                  <p>{event.perks.map((item) => item.label).join(", ")}</p>
+                </div>
+              ) : null}
+              {event.price ? (
+                <div>
+                  <span>Price</span>
+                  <p>{event.price}</p>
+                </div>
+              ) : null}
               {event.audience_notes ? (
                 <div>
-                  <span>Audience</span>
+                  <span>Who can go</span>
                   <p>{event.audience_notes}</p>
                 </div>
               ) : null}

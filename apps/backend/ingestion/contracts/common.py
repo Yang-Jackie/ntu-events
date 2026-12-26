@@ -73,6 +73,15 @@ class RegistrationScope(StrEnum):
     OCCURRENCE = "OCCURRENCE"
 
 
+class RegistrationStatus(StrEnum):
+    UNKNOWN = "UNKNOWN"
+    NOT_OPEN = "NOT_OPEN"
+    OPEN = "OPEN"
+    CLOSED = "CLOSED"
+    FULL = "FULL"
+    CANCELLED = "CANCELLED"
+
+
 class ObservationType(StrEnum):
     EVENT_ANNOUNCEMENT = "EVENT_ANNOUNCEMENT"
     EVENT_FOLLOW_UP = "EVENT_FOLLOW_UP"

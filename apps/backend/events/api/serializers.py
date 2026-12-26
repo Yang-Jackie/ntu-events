@@ -97,13 +97,11 @@ class RegistrationSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "name",
-            "registration_type",
             "url",
             "opens_date",
             "opens_time",
             "closes_date",
             "closes_time",
-            "time_precision",
             "instructions",
             "status",
         )
@@ -111,6 +109,7 @@ class RegistrationSerializer(serializers.ModelSerializer):
 
 class EventOccurrenceListSerializer(serializers.ModelSerializer):
     venues = OccurrenceVenueSerializer(source="occurrencevenue_set", many=True)
+    registrations = RegistrationSerializer(many=True)
 
     class Meta:
         model = EventOccurrence
@@ -127,28 +126,23 @@ class EventOccurrenceListSerializer(serializers.ModelSerializer):
             "attendance_mode",
             "raw_location_text",
             "occurrence_status",
-            "capacity_status",
             "venues",
-        )
-
-
-class EventOccurrenceDetailSerializer(EventOccurrenceListSerializer):
-    registrations = RegistrationSerializer(many=True)
-
-    class Meta(EventOccurrenceListSerializer.Meta):
-        fields = EventOccurrenceListSerializer.Meta.fields + (
-            "meeting_url",
             "registrations",
         )
 
 
+class EventOccurrenceDetailSerializer(EventOccurrenceListSerializer):
+    class Meta(EventOccurrenceListSerializer.Meta):
+        fields = EventOccurrenceListSerializer.Meta.fields + ("meeting_url",)
+
+
 class EventListSerializer(serializers.ModelSerializer):
-    formats = ClassificationSerializer(many=True)
+    categories = ClassificationSerializer(many=True)
     topics = ClassificationSerializer(many=True)
-    purposes = ClassificationSerializer(many=True)
-    audiences = ClassificationSerializer(many=True)
+    perks = ClassificationSerializer(many=True)
     organizers = OrganizerSerializer(source="eventorganizer_set", many=True)
     occurrences = EventOccurrenceListSerializer(source="api_occurrences", many=True)
+    registrations = RegistrationSerializer(many=True)
 
     class Meta:
         model = Event
@@ -156,16 +150,17 @@ class EventListSerializer(serializers.ModelSerializer):
             "id",
             "slug",
             "title",
-            "image_reference",
+            "audience_notes",
+            "price",
             "verification_status",
             "last_verified_at",
             "updated_at",
-            "formats",
+            "categories",
             "topics",
-            "purposes",
-            "audiences",
+            "perks",
             "organizers",
             "occurrences",
+            "registrations",
         )
 
 
@@ -185,10 +180,9 @@ class EventSourceSerializer(serializers.ModelSerializer):
 
 
 class EventDetailSerializer(serializers.ModelSerializer):
-    formats = ClassificationSerializer(many=True)
+    categories = ClassificationSerializer(many=True)
     topics = ClassificationSerializer(many=True)
-    purposes = ClassificationSerializer(many=True)
-    audiences = ClassificationSerializer(many=True)
+    perks = ClassificationSerializer(many=True)
     organizers = OrganizerSerializer(source="eventorganizer_set", many=True)
     occurrences = EventOccurrenceDetailSerializer(many=True)
     sources = EventSourceSerializer(source="source_links", many=True)
@@ -202,17 +196,16 @@ class EventDetailSerializer(serializers.ModelSerializer):
             "title",
             "description",
             "notes",
-            "image_reference",
             "audience_notes",
+            "price",
             "publication_status",
             "verification_status",
             "last_verified_at",
             "created_at",
             "updated_at",
-            "formats",
+            "categories",
             "topics",
-            "purposes",
-            "audiences",
+            "perks",
             "organizers",
             "occurrences",
             "registrations",

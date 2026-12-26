@@ -3,10 +3,9 @@ from __future__ import annotations
 from django.utils.text import slugify
 from events.models import (
     Event,
-    EventAudience,
-    EventFormat,
+    EventCategory,
     EventOrganizer,
-    EventPurpose,
+    EventPerk,
     EventTopic,
     PublicationStatus,
     VerificationStatus,
@@ -42,12 +41,12 @@ def apply_add(plan: CanonicalizationPlan, value: CanonicalEventCreate | None) ->
         normalized_title=normalize_match_text(value.title),
         description=value.description or "",
         notes=value.notes or "",
-        image_reference=value.image_reference or "",
         audience_notes=value.audience_notes or "",
+        price=value.price or "",
         publication_status=PublicationStatus.DRAFT,
         verification_status=VerificationStatus.UNVERIFIED,
     )
-    _set_classifications(event, value.formats, value.topics, value.purposes, value.audiences)
+    _set_classifications(event, value.categories, value.topics, value.perks)
     for item in value.organizers:
         EventOrganizer.objects.create(
             event=event,
@@ -73,8 +72,8 @@ def apply_update(event: Event, proposal: CanonicalizationProposal) -> Event:
         EventField.TITLE: "title",
         EventField.DESCRIPTION: "description",
         EventField.NOTES: "notes",
-        EventField.IMAGE_REFERENCE: "image_reference",
         EventField.AUDIENCE_NOTES: "audience_notes",
+        EventField.PRICE: "price",
     }
     changed_event_fields: set[str] = set()
     for change in proposal.event_changes:
@@ -90,10 +89,9 @@ def apply_update(event: Event, proposal: CanonicalizationProposal) -> Event:
 
     for change in proposal.classification_changes:
         relation, model = {
-            ClassificationKind.FORMAT: (event.formats, EventFormat),
+            ClassificationKind.CATEGORY: (event.categories, EventCategory),
             ClassificationKind.TOPIC: (event.topics, EventTopic),
-            ClassificationKind.PURPOSE: (event.purposes, EventPurpose),
-            ClassificationKind.AUDIENCE: (event.audiences, EventAudience),
+            ClassificationKind.PERK: (event.perks, EventPerk),
         }[change.kind]
         values = model.objects.filter(code__in=change.codes, is_active=True)
         if change.operation == ClassificationOperation.ADD_CODES:
@@ -110,12 +108,11 @@ def apply_update(event: Event, proposal: CanonicalizationProposal) -> Event:
     return event
 
 
-def _set_classifications(event, formats, topics, purposes, audiences) -> None:
+def _set_classifications(event, categories, topics, perks) -> None:
     for relation, model, codes in (
-        (event.formats, EventFormat, formats),
+        (event.categories, EventCategory, categories),
         (event.topics, EventTopic, topics),
-        (event.purposes, EventPurpose, purposes),
-        (event.audiences, EventAudience, audiences),
+        (event.perks, EventPerk, perks),
     ):
         relation.set(model.objects.filter(code__in=codes, is_active=True))
 

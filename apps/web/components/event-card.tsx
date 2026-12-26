@@ -3,7 +3,9 @@ import Link from "next/link";
 import type { EventListItem } from "@/lib/api";
 import {
   attendanceLabel,
+  formatDate,
   formatOccurrenceWhen,
+  nextDeadline,
   occurrenceLocation,
 } from "@/lib/event-formatting";
 
@@ -16,6 +18,8 @@ export function EventCard({ event, returnPath }: EventCardProps) {
   const occurrence = event.occurrences[0];
   const organizer =
     event.organizers.find((item) => item.is_primary) ?? event.organizers[0];
+  const deadline = nextDeadline(event);
+  const tags = [...event.perks, ...event.categories];
   const detailHref = `/events/${event.id}?from=${encodeURIComponent(returnPath)}`;
 
   return (
@@ -36,12 +40,14 @@ export function EventCard({ event, returnPath }: EventCardProps) {
             <span>{attendanceLabel(occurrence.attendance_mode)}</span>
           ) : null}
           {organizer ? <span>{organizer.name}</span> : null}
+          {event.price ? <span>{event.price}</span> : null}
+          {deadline ? <span>Sign up by {formatDate(deadline)}</span> : null}
         </div>
-        {event.formats.length ? (
-          <div className="tag-row" aria-label="Event formats">
-            {event.formats.slice(0, 2).map((format) => (
-              <span className="tag" key={format.code}>
-                {format.label}
+        {tags.length ? (
+          <div className="tag-row" aria-label="Perks and categories">
+            {tags.map((tag) => (
+              <span className="tag" key={tag.code}>
+                {tag.label}
               </span>
             ))}
           </div>
