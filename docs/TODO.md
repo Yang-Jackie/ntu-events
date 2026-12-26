@@ -36,6 +36,15 @@ updating. [Business requirements](BUSINESS_REQUIREMENTS.md#5-discovery-experienc
 list the labels; a suggested filter row is Free food, Learn, Compete, Career,
 Fun, Apply & Join, and Community, with the rest under "More".
 
+## Session names on cards (Milestone 8)
+
+An Event can hold several sessions that share one sign-up. For example, SheLearns
+is one Event with three workshops, so a card with only the Event title hides "AI
+Agents with OpenAI". Each session has an optional name in `label`. The detail page
+shows it, but `apps/web/components/event-card.tsx` does not. For an Event with
+several sessions, show the name of the session whose date the card shows, and
+leave it out when `label` is empty.
+
 ## Organizer byline (Milestone 8)
 
 `apps/web/components/event-card.tsx` and `apps/web/app/events/[id]/page.tsx`
@@ -47,6 +56,41 @@ Show "By X" only for the organizer with `is_primary: true`. When there is none,
 leave the byline out. Many Events have no main organizer, so cards and detail
 pages need to look right without one. The detail page can still list the other
 organizers with their `role`, for example "Sponsor".
+
+## Duplicate Events (Milestone 10)
+
+In the import of 26 December 2026, 2 of 158 Events were clear duplicates:
+
+- **CCDS Unplugged:** one post held the carnival and its performer recruitment.
+  When matching the carnival, the model reasoned about the recruitment instead and
+  created a second Event with the same title and date.
+- **Technology in Business recruitment:** a follow-up a week later used only the
+  abbreviation "TiB", so the first Event was not shortlisted.
+
+A check for an ADD with the same title and date as an existing Event would catch
+the first kind without a model call. Until then, delete duplicates in Admin.
+
+## Updates rejected over one time value (Milestone 10)
+
+One invalid value in a change to an existing session still rejects the whole
+UPDATE. The same import rejected 3 updates this way: two polling deadlines with a
+closing time but no start time, and times added to a date-only session. The plans
+stay in Admin for repair. Consider leaving out or correcting only the invalid time
+fields, as the backend already does for new sessions.
+
+## Events without an organizer (Milestone 10)
+
+The same import left 48 of 158 Events without an organizer. Some posts name none,
+but others make it clear, such as the Tencent Cloud Hackathon. Measure how many are
+avoidable before changing the organizer rule. Adding "MLDA Academics" as an alias
+of the MLDA lab would link several workshops.
+
+## Posts that produce nothing (Milestone 10)
+
+Extraction returned nothing for the first Cisco Connect announcement, although it
+gave a date, a place, and how to apply. A repost created the Event, but in daily use
+each post is normally extracted once. Consider flagging a post that passes screening
+as an event and yields no candidate, so that it can be checked or retried.
 
 ## Telegram client and session lifecycle (Milestone 10)
 
