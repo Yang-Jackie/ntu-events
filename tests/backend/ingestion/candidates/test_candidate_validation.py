@@ -127,6 +127,25 @@ def test_occurrence_scoped_registration_requires_a_known_stable_reference() -> N
     assert issue["blocks_canonicalization"] is True
 
 
+def test_event_registration_that_also_names_a_session_does_not_block_the_candidate() -> None:
+    candidate = _candidate(
+        registrations=[
+            CandidateRegistration(
+                scope=RegistrationScope.EVENT, occurrence_ref="session-1", name="Register"
+            )
+        ]
+    )
+
+    result = validate_candidate(candidate, REFERENCE_DATA)
+
+    issue = next(
+        issue
+        for issue in result.issues
+        if issue["code"] == "EVENT_REGISTRATION_HAS_OCCURRENCE_REFERENCE"
+    )
+    assert issue["blocks_canonicalization"] is False
+
+
 def test_off_campus_location_is_not_rejected_for_product_eligibility() -> None:
     candidate = _candidate(
         occurrences=[

@@ -20,7 +20,7 @@ from ingestion.canonicalization.normalization import normalize_match_text
 from ingestion.contracts import (
     EventCandidatePayload,
 )
-from ingestion.http_urls import is_valid_http_url
+from ingestion.http_urls import is_valid_http_url, with_http_scheme
 from ingestion.models import (
     CandidateMatch,
     EventCandidate,
@@ -77,10 +77,13 @@ def refresh_candidate_matches(
     """Replace the candidate's persisted shortlist with matches against current Events."""
     CandidateMatch.objects.filter(event_candidate=candidate).delete()
     candidate_dates = {item.start_date for item in payload.occurrences if item.start_date}
-    candidate_raw_urls = {
-        item.url for item in payload.registrations if item.url and is_valid_http_url(item.url)
+    # Events store links with a scheme, so the exact lookup needs one too.
+    candidate_full_urls = {
+        with_http_scheme(item.url)
+        for item in payload.registrations
+        if item.url and is_valid_http_url(item.url)
     }
-    candidate_urls = {normalize_match_url(item) for item in candidate_raw_urls}
+    candidate_urls = {normalize_match_url(item) for item in candidate_full_urls}
     candidate_organizers, candidate_venues = (
         checked_ids if checked_ids is not None else checked_candidate_ids(candidate, payload, None)
     )
@@ -94,7 +97,7 @@ def refresh_candidate_matches(
     retrieval_reasons = _retrieve_candidate_event_ids(
         normalized_title=normalized_title,
         source_representation_id=source_representation_id,
-        candidate_urls=candidate_raw_urls,
+        candidate_urls=candidate_full_urls,
         candidate_dates=candidate_dates,
         candidate_organizers=candidate_organizers,
         candidate_venues=candidate_venues,

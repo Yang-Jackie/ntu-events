@@ -64,3 +64,11 @@ def _has_plausible_host(parsed) -> bool:
 def is_valid_http_url(value: str | None) -> bool:
     """True when the link is usable, whether or not the source wrote a scheme."""
     return classify_http_url(value) is not UrlForm.MALFORMED
+
+
+def with_http_scheme(value: str | None) -> str:
+    """Return a link that a browser can open, adding the scheme that a source left out."""
+    raw = (value or "").strip()
+    if classify_http_url(raw) is UrlForm.SCHEME_LESS:
+        return "https://" + raw.lstrip("/")
+    return raw

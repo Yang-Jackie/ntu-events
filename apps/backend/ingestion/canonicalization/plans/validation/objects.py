@@ -118,15 +118,6 @@ def validate_registration_value(
                     "Occurrence registration has no valid occurrence owner.",
                 )
             )
-    elif value.scope == RegistrationScope.EVENT:
-        if value.occurrence_id is not None or value.occurrence_client_ref is not None:
-            issues.append(
-                hard_issue(
-                    "REGISTRATION_OWNER_INVALID",
-                    path,
-                    "Event registration cannot reference an occurrence.",
-                )
-            )
     if value.opens_time is not None and value.opens_date is None:
         issues.append(
             hard_issue("REGISTRATION_TIME_INVALID", path, "Opening time requires a date.")

@@ -295,8 +295,8 @@ available provider response remain inspectable for diagnosis.
 Once an event candidate is structurally interpretable, validation records
 structured issues without discarding it. A candidate is BLOCKED only when its
 title is missing, it contains only a title and categories and no other useful event information,
-occurrence references are duplicated, registration ownership references are
-missing, unknown, or illegal, an occurrence ends before it starts, or a
+occurrence references are duplicated, an occurrence-scoped registration has a
+missing or unknown reference, an occurrence ends before it starts, or a
 registration closes before it opens. Other incomplete or inconsistent optional
 facts remain review issues. A useful sparse candidate may still proceed without
 an occurrence, date, venue, organizer, registration, or resolved classification.
@@ -307,7 +307,12 @@ name is missing. The canonical record receives a neutral label while the
 missing name remains a candidate issue. Invalid URLs and inconsistent optional
 fields remain visible in the effective payload; independently useful registration
 details are preserved when they can be attached to an event or occurrence
-without guessing ownership.
+without guessing ownership. An event-scoped registration that also names an
+occurrence stays on the whole Event, and the occurrence is ignored.
+
+The candidate keeps each link as the source wrote it. Registration and meeting
+links that omit the scheme, such as `example.com/signup`, are stored on the Event
+with `https://` so that a browser can open them.
 
 For an automatic no-match ADD, the candidate remains the complete evidence
 record while projection omits data that cannot safely form canonical storage.
@@ -519,12 +524,12 @@ canonical mutations. Event-to-Event merging is outside this workflow.
 
 Before validation, the backend prepares the effective proposal of a generated
 plan. It first omits each newly added occurrence that has no start date, such
-as a series session the source names without dating, together with any
-registration scoped to that occurrence. Each omission records an
-`UNDATED_OCCURRENCE_OMITTED` or `UNDATED_OCCURRENCE_REGISTRATION_OMITTED` domain
-flag whose path refers to the unchanged generated proposal. The rest of the
-plan proceeds; an UPDATE left without changes becomes LINK_ONLY. Changes to
-existing occurrences and owner repairs to a plan still require valid dates.
+as a series session the source names without dating. Each omission records an
+`UNDATED_OCCURRENCE_OMITTED` domain flag whose path refers to the unchanged
+generated proposal. A registration scoped to an omitted occurrence moves to the
+Event, so its sign-up link is not lost. The rest of the plan proceeds; an UPDATE
+left without changes becomes LINK_ONLY. Changes to existing occurrences and owner
+repairs to a plan still require valid dates.
 
 For a new Event, the backend next leaves out values that canonical storage
 cannot hold, so one of them does not reject the Event. An all-day or date-only occurrence loses its times, and an end

@@ -9,7 +9,7 @@ from ingestion.contracts import ObjectOperation, OccurrenceField, RegistrationSc
 
 
 def omit_undated_occurrence_additions(proposal) -> list[dict[str, Any]]:
-    """Remove new occurrences without a start date and registrations scoped to them.
+    """Remove new occurrences without a start date, and keep their registrations on the Event.
 
     A source can name a session without dating it. Canonical occurrences require
     a start date, so the session is flagged for review instead of rejecting the
@@ -47,39 +47,17 @@ def omit_undated_occurrence_additions(proposal) -> list[dict[str, Any]]:
         if change.operation != ObjectOperation.ADD
         or keep_occurrence(f"occurrence_changes.{index}", change.value)
     ]
-    omitted -= kept | {None}
-    if not omitted:
-        return flags
 
-    def keep_registration(path: str, value) -> bool:
-        if (
-            value is None
-            or value.scope != RegistrationScope.OCCURRENCE
-            or value.occurrence_client_ref not in omitted
-        ):
-            return True
-        flags.append(
-            {
-                "code": "UNDATED_OCCURRENCE_REGISTRATION_OMITTED",
-                "path": path,
-                "message": "A registration for an omitted undated occurrence was left out.",
-                "name": value.name,
-                "url": value.url,
-            }
-        )
-        return False
-
+    registrations = [change.value for change in proposal.registration_changes if change.value]
     if proposal.add_event is not None:
-        proposal.add_event.registrations = [
-            item
-            for index, item in enumerate(proposal.add_event.registrations)
-            if keep_registration(f"add_event.registrations.{index}", item)
-        ]
-    proposal.registration_changes = [
-        change
-        for index, change in enumerate(proposal.registration_changes)
-        if keep_registration(f"registration_changes.{index}", change.value)
-    ]
+        registrations += proposal.add_event.registrations
+    for value in registrations:
+        if (
+            value.scope == RegistrationScope.OCCURRENCE
+            and value.occurrence_client_ref in omitted - kept - {None}
+        ):
+            value.scope = RegistrationScope.EVENT
+            value.occurrence_client_ref = None
     return flags
 
 

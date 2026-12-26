@@ -131,6 +131,22 @@ def test_registration_url_normalization_ignores_scheme_www_and_trailing_slash() 
     )
 
 
+def test_link_without_a_scheme_finds_the_event_that_stored_it(monkeypatch) -> None:
+    # Without title retrieval, only the shared link can find the Event.
+    monkeypatch.setattr("ingestion.canonicalization.decisions.matching.TITLE_RETRIEVAL_LIMIT", 0)
+    payload = complete_payload()
+    payload.occurrences = []
+    payload.registrations = [
+        CandidateRegistration(scope=RegistrationScope.EVENT, name="Register", url="dlweek.com/join")
+    ]
+    review = canonicalize_new_candidate(make_candidate(payload, identity="announcement"))
+    reminder = make_candidate(payload, identity="reminder")
+
+    matches = refresh_candidate_matches(reminder, payload)
+
+    assert [match.event for match in matches] == [review.canonicalization_plan.target_event]
+
+
 def test_only_the_five_highest_percentage_matches_are_stored() -> None:
     for index in range(7):
         Event.objects.create(

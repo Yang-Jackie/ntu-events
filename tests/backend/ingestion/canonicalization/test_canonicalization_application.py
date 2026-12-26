@@ -236,7 +236,7 @@ def session_registration(client_ref: str) -> CanonicalRegistrationValue:
     )
 
 
-def test_update_omits_undated_new_sessions_and_applies_the_remaining_changes() -> None:
+def test_update_omits_an_undated_new_session_but_keeps_its_sign_up() -> None:
     first = canonicalize_new_candidate(make_candidate(complete_payload(), identity="first"))
     event = first.canonicalization_plan.target_event
     candidate = make_candidate(complete_payload(), identity="series")
@@ -266,10 +266,9 @@ def test_update_omits_undated_new_sessions_and_applies_the_remaining_changes() -
     event.refresh_from_db()
     assert event.description == "The series lists its next sessions."
     assert event.occurrences.count() == 1
-    assert not event.registrations.exists()
+    assert event.registrations.get().url == "https://example.com/session-sign-up"
     assert [(flag["code"], flag["path"]) for flag in plan.domain_flags] == [
         ("UNDATED_OCCURRENCE_OMITTED", "occurrence_changes.0"),
-        ("UNDATED_OCCURRENCE_REGISTRATION_OMITTED", "registration_changes.0"),
     ]
     assert plan.domain_flags[0]["label"] == "Introduction to NLP"
     assert plan.generated_proposal["occurrence_changes"][0]["value"]["start_date"] is None
@@ -317,19 +316,21 @@ def test_reconciliation_add_keeps_dated_sessions_and_flags_undated_ones() -> Non
 
     assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.validation_issues
     assert list(plan.target_event.occurrences.values_list("sequence", flat=True)) == [1]
-    assert not plan.target_event.registrations.exists()
-    assert [flag["path"] for flag in plan.domain_flags] == [
-        "add_event.occurrences.1",
-        "add_event.registrations.0",
-    ]
+    assert plan.target_event.registrations.get().name == "Session sign-up"
+    assert [flag["path"] for flag in plan.domain_flags] == ["add_event.occurrences.1"]
 
 
-def test_automatic_add_flags_an_undated_session_and_its_registration() -> None:
+@pytest.mark.parametrize("dated_sessions", [0, 1])
+def test_automatic_add_keeps_the_sign_up_of_an_undated_session(dated_sessions) -> None:
     payload = complete_payload()
+    payload.occurrences = payload.occurrences[:dated_sessions]
     payload.occurrences.append(CandidateOccurrence(local_ref="later", label="Later session"))
     payload.registrations = [
         CandidateRegistration(
-            scope=RegistrationScope.OCCURRENCE, occurrence_ref="later", name="Later sign-up"
+            scope=RegistrationScope.OCCURRENCE,
+            occurrence_ref="later",
+            name="Later sign-up",
+            url="https://example.com/later",
         )
     ]
 
@@ -338,11 +339,11 @@ def test_automatic_add_flags_an_undated_session_and_its_registration() -> None:
     plan = review.canonicalization_plan
     assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.validation_issues
     assert plan.model_invocation is None
-    assert list(plan.target_event.occurrences.values_list("sequence", flat=True)) == [1]
-    assert not plan.target_event.registrations.exists()
+    assert plan.target_event.occurrences.count() == dated_sessions
+    registration = plan.target_event.registrations.get()
+    assert (registration.name, registration.url) == ("Later sign-up", "https://example.com/later")
     assert [(flag["code"], flag["path"]) for flag in plan.domain_flags] == [
-        ("UNDATED_OCCURRENCE_OMITTED", "add_event.occurrences.1"),
-        ("UNDATED_OCCURRENCE_REGISTRATION_OMITTED", "add_event.registrations.0"),
+        ("UNDATED_OCCURRENCE_OMITTED", f"add_event.occurrences.{dated_sessions}"),
     ]
 
 
@@ -691,6 +692,54 @@ def test_update_changes_price_audience_perks_and_registration_status() -> None:
         None,
     )
     assert registration.url == "https://example.com/apply"
+
+
+def test_links_without_a_scheme_are_stored_so_that_a_browser_can_open_them() -> None:
+    payload = complete_payload()
+    payload.occurrences[0].meeting_url = "meet.example.com/new"
+    payload.registrations = [
+        CandidateRegistration(
+            scope=RegistrationScope.EVENT, name="Register", url="example.com/register"
+        )
+    ]
+    review = canonicalize_new_candidate(make_candidate(payload, identity="bare-links"))
+    event = review.canonicalization_plan.target_event
+    occurrence, registration = event.occurrences.get(), event.registrations.get()
+    assert occurrence.meeting_url == "https://meet.example.com/new"
+    assert registration.url == "https://example.com/register"
+
+    candidate = make_candidate(payload, identity="follow-up")
+    proposal = update_description_proposal(event.pk, "unused")
+    proposal.event_changes = []
+    proposal.occurrence_changes = [
+        CanonicalOccurrenceChange(
+            operation=ObjectOperation.UPDATE,
+            id=occurrence.pk,
+            changed_fields=[OccurrenceField.MEETING_URL],
+            value=empty_occurrence_value(meeting_url="meet.example.com/moved"),
+        )
+    ]
+    proposal.registration_changes = [
+        CanonicalRegistrationChange(
+            operation=ObjectOperation.UPDATE,
+            id=registration.pk,
+            changed_fields=[RegistrationField.URL],
+            # The whole-event sign-up also names a session, which is ignored.
+            value=session_registration("unused").model_copy(
+                update={"scope": RegistrationScope.EVENT, "url": "www.example.com/new"}
+            ),
+        )
+    ]
+    plan = canonicalize_candidate(
+        candidate.pk, expected_version=candidate.edit_version, decision=proposal
+    )
+
+    assert plan.status == CanonicalizationPlanStatus.APPLIED, plan.validation_issues
+    occurrence.refresh_from_db()
+    registration.refresh_from_db()
+    assert occurrence.meeting_url == "https://meet.example.com/moved"
+    assert registration.url == "https://www.example.com/new"
+    assert registration.event == event
 
 
 def test_stale_update_does_not_overwrite_a_changed_event() -> None:

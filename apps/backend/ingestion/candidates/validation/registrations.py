@@ -62,9 +62,12 @@ def validate_registration(
             issues,
             code="EVENT_REGISTRATION_HAS_OCCURRENCE_REFERENCE",
             path=f"{path}.occurrence_ref",
-            message="An event-scoped registration also contains an occurrence reference.",
-            severity=IssueSeverity.ERROR,
-            blocks_canonicalization=True,
+            message=(
+                "An event-scoped registration also contains an occurrence reference, which is "
+                "ignored."
+            ),
+            severity=IssueSeverity.WARNING,
+            blocks_canonicalization=False,
         )
 
     if registration.opens_time is not None and registration.opens_date is None:

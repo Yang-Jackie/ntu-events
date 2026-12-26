@@ -17,6 +17,7 @@ from ingestion.contracts import (
     RegistrationField,
     RegistrationScope,
 )
+from ingestion.http_urls import with_http_scheme
 
 REGISTRATION_TEXT_FIELDS = {
     RegistrationField.NAME,
@@ -62,7 +63,10 @@ def apply_occurrence_changes(
                 if field == OccurrenceField.VENUE_IDS:
                     continue
                 attr = field.value.lower()
-                setattr(occurrence, attr, getattr(value, attr))
+                new_value = getattr(value, attr)
+                if field == OccurrenceField.MEETING_URL:
+                    new_value = with_http_scheme(new_value)
+                setattr(occurrence, attr, new_value)
             if OccurrenceField.SEQUENCE not in change.changed_fields:
                 occurrence.sequence = original_sequences[occurrence.pk]
             _normalize_occurrence_blanks(occurrence)
@@ -98,6 +102,8 @@ def apply_registration_changes(event, changes, added_occurrences) -> None:
                 new_value = getattr(value, attr)
                 if new_value is None and field in REGISTRATION_TEXT_FIELDS:
                     new_value = ""
+                if field == RegistrationField.URL:
+                    new_value = with_http_scheme(new_value)
                 setattr(registration, attr, new_value)
             registration.save()
 
@@ -115,7 +121,7 @@ def create_occurrence(event, value: CanonicalOccurrenceValue) -> EventOccurrence
         is_all_day=bool(value.is_all_day),
         attendance_mode=(value.attendance_mode or AttendanceMode.UNKNOWN).value,
         raw_location_text=value.raw_location_text or "",
-        meeting_url=value.meeting_url or "",
+        meeting_url=with_http_scheme(value.meeting_url),
         occurrence_status=value.occurrence_status.value,
     )
     occurrence.save()
@@ -147,7 +153,7 @@ def _set_occurrence_venues(occurrence, venue_ids: list[int]) -> None:
 def create_registration(event, value, added_occurrences) -> Registration:
     registration = Registration(
         name=(value.name or "").strip() or "Registration",
-        url=value.url or "",
+        url=with_http_scheme(value.url),
         opens_date=value.opens_date,
         opens_time=value.opens_time,
         closes_date=value.closes_date,
